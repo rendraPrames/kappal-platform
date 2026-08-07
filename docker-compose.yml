@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kappal-postgres
+    environment:
+      POSTGRES_DB: kappal_db
+      POSTGRES_USER: kappal_user
+      POSTGRES_PASSWORD: kappal_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - kappal_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kappal_user -d kappal_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  kappal_postgres_data:
