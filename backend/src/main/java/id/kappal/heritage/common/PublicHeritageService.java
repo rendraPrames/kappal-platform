@@ -1,5 +1,6 @@
 package id.kappal.heritage.common;
 
+import id.kappal.heritage.founder.*;
 import id.kappal.heritage.generation.*;
 import id.kappal.heritage.member.*;
 import id.kappal.heritage.memory.*;
@@ -14,11 +15,17 @@ public class PublicHeritageService {
     private final GenerationRepository generationRepository;
     private final MemberRepository memberRepository;
     private final MemoryRepository memoryRepository;
+    private final FounderRepository founderRepository;
 
-    public PublicHeritageService(GenerationRepository generationRepository, MemberRepository memberRepository, MemoryRepository memoryRepository) {
+    public PublicHeritageService(
+            GenerationRepository generationRepository,
+            MemberRepository memberRepository,
+            MemoryRepository memoryRepository,
+            FounderRepository founderRepository) {
         this.generationRepository = generationRepository;
         this.memberRepository = memberRepository;
         this.memoryRepository = memoryRepository;
+        this.founderRepository = founderRepository;
     }
 
     public PublicStatsResponse stats() {
@@ -29,16 +36,43 @@ public class PublicHeritageService {
     }
 
     public List<GenerationSummaryResponse> generations() {
-        return generationRepository.findAllByOrderByYearAscNameAsc().stream().map(this::toGenerationSummary).toList();
+        return generationRepository.findAllByOrderByGenerationNumberAscYearAscNameAsc().stream()
+                .map(this::toGenerationSummary)
+                .toList();
     }
 
     public GenerationDetailResponse generation(String slug) {
         var generation = generationRepository.findBySlug(slug)
                 .orElseThrow(() -> new NotFoundException("Angkatan tidak ditemukan."));
-        var members = memberRepository.findPublicByGenerationId(generation.getId()).stream().map(this::toMemberSummary).toList();
+        var members = memberRepository.findPublicByGenerationId(generation.getId()).stream()
+                .map(this::toMemberSummary)
+                .toList();
+
         return new GenerationDetailResponse(
-                generation.getId(), generation.getName(), generation.getCode(), generation.getSlug(), generation.getYear(),
-                generation.getMeaning(), generation.getDescription(), generation.getEmblemUrl(), generation.getCoverImageUrl(), members);
+                generation.getId(),
+                generation.getGenerationNumber(),
+                generation.getName(),
+                generation.getCode(),
+                generation.getSlug(),
+                generation.getYear(),
+                generation.getMeaning(),
+                generation.getDescription(),
+                generation.getKorumName(),
+                generation.getWakorumName(),
+                generation.getEmblemUrl(),
+                generation.getCoverImageUrl(),
+                members);
+    }
+
+    public List<FounderResponse> founders() {
+        return founderRepository.findAllByOrderBySortOrderAsc().stream()
+                .map(founder -> new FounderResponse(
+                        founder.getId(),
+                        founder.getFullName(),
+                        founder.getNickname(),
+                        founder.getRoleLabel(),
+                        founder.getGroupName()))
+                .toList();
     }
 
     public List<MemberSummaryResponse> members(String q, String generation) {
@@ -56,7 +90,9 @@ public class PublicHeritageService {
             members = memberRepository.searchPublicByGeneration(normalizedQuery, normalizedGeneration);
         }
 
-        return members.stream().map(this::toMemberSummary).toList();
+        return members.stream()
+                .map(this::toMemberSummary)
+                .toList();
     }
 
     public MemberDetailResponse member(String slug) {
@@ -83,7 +119,9 @@ public class PublicHeritageService {
             memories = memoryRepository.searchPublic(normalizedGeneration, year);
         }
 
-        return memories.stream().map(this::toMemorySummary).toList();
+        return memories.stream()
+                .map(this::toMemorySummary)
+                .toList();
     }
 
     public MemoryDetailResponse memory(String slug) {
@@ -94,24 +132,47 @@ public class PublicHeritageService {
                 memory.getId(), memory.getTitle(), memory.getSlug(), memory.getExcerpt(), memory.getStory(), memory.getEventDate(),
                 memory.getLocation(), memory.getCoverImageUrl(), generation == null ? null : generation.getName(),
                 generation == null ? null : generation.getSlug(),
-                memory.getAssets().stream().map(a -> new MemoryAssetResponse(a.getId(), a.getAssetType(), a.getAssetUrl(), a.getCaption(), a.getSortOrder())).toList());
+                memory.getAssets().stream()
+                        .map(a -> new MemoryAssetResponse(a.getId(), a.getAssetType(), a.getAssetUrl(), a.getCaption(), a.getSortOrder()))
+                        .toList());
     }
 
-    private GenerationSummaryResponse toGenerationSummary(Generation g) {
+    private GenerationSummaryResponse toGenerationSummary(Generation generation) {
         return new GenerationSummaryResponse(
-                g.getId(), g.getName(), g.getCode(), g.getSlug(), g.getYear(), g.getMeaning(), g.getDescription(),
-                g.getEmblemUrl(), g.getCoverImageUrl(), memberRepository.countByGenerationIdAndPublicProfileTrue(g.getId()));
+                generation.getId(),
+                generation.getGenerationNumber(),
+                generation.getName(),
+                generation.getCode(),
+                generation.getSlug(),
+                generation.getYear(),
+                generation.getMeaning(),
+                generation.getDescription(),
+                generation.getKorumName(),
+                generation.getWakorumName(),
+                generation.getEmblemUrl(),
+                generation.getCoverImageUrl(),
+                memberRepository.countByGenerationIdAndPublicProfileTrue(generation.getId()));
     }
 
-    private MemberSummaryResponse toMemberSummary(Member m) {
-        return new MemberSummaryResponse(m.getId(), m.getFullName(), m.getSlug(), m.getForestNumber(),
-                m.getGenerationPosition(), m.getMembershipStatus(), m.getProfileImageUrl());
+    private MemberSummaryResponse toMemberSummary(Member member) {
+        return new MemberSummaryResponse(
+                member.getId(),
+                member.getFullName(),
+                member.getSlug(),
+                member.getForestNumber(),
+                member.getGeneration().getName(),
+                member.getGeneration().getSlug(),
+                member.getGenerationPosition(),
+                member.getMembershipStatus(),
+                member.getProfileImageUrl());
     }
 
-    private MemorySummaryResponse toMemorySummary(Memory m) {
-        var g = m.getGeneration();
-        return new MemorySummaryResponse(m.getId(), m.getTitle(), m.getSlug(), m.getExcerpt(), m.getEventDate(), m.getLocation(),
-                m.getCoverImageUrl(), g == null ? null : g.getName(), g == null ? null : g.getSlug());
+    private MemorySummaryResponse toMemorySummary(Memory memory) {
+        var generation = memory.getGeneration();
+        return new MemorySummaryResponse(
+                memory.getId(), memory.getTitle(), memory.getSlug(), memory.getExcerpt(), memory.getEventDate(), memory.getLocation(),
+                memory.getCoverImageUrl(), generation == null ? null : generation.getName(),
+                generation == null ? null : generation.getSlug());
     }
 
     private String normalize(String value) {
