@@ -29,30 +29,16 @@ export default async function Home() {
 
         <div className="shell khome-hero-shell">
           <div className="khome-hero-copy">
-            <div className="khome-overline"><span className="khome-overline-dot" />KAPPAL · PECINTA ALAM &amp; LINGKUNGAN</div>
-            <h1>
-              <span className="khome-title-light">Hidup di alam.</span>
-              <span className="khome-title-orange">Tumbuh dalam</span>
-              <span className="khome-title-orange">persaudaraan.</span>
-            </h1>
+            <h1><span className="khome-title-orange">Satria Wira Dharma Buana</span></h1>
             <p>
-              Ruang keluarga besar KAPPAL lintas generasi untuk saling mengenal,
-              menelusuri nomor rimba, dan menjaga cerita perjalanan dari setiap angkatan.
+              KAPPAL adalah wadah bagi pelajar yang belajar mencintai alam,
+              peduli pada lingkungan, dan tumbuh bersama lewat berbagai kegiatan di lapangan.
             </p>
             <div className="khome-hero-actions">
               <Link href="/angkatan" className="khome-btn khome-btn-primary">Jelajahi angkatan <span>↗</span></Link>
               <Link href="/anggota" className="khome-btn khome-btn-ghost">Cari nomor rimba</Link>
             </div>
           </div>
-
-          <aside className="khome-creed-lockup">
-            <div className="khome-creed-heading">
-              <span className="khome-creed-eyebrow">SEMBOYAN KAPPAL</span>
-              <span className="khome-creed-rule" aria-hidden="true" />
-            </div>
-            <strong><span>Satria Wira</span><span>Dharma Buana</span></strong>
-          </aside>
-
           <div className="khome-hero-stats" aria-label="Statistik KAPPAL">
             <div><strong>{stats.generations}</strong><span>Angkatan</span></div>
             <div><strong>{stats.members}</strong><span>Nomor rimba</span></div>
@@ -65,10 +51,10 @@ export default async function Home() {
         <div className="shell khome-intro-grid">
           <div><div className="khome-section-no">01</div><div className="khome-section-kicker">TENTANG KAPPAL</div></div>
           <div className="khome-intro-main">
-            <h2>Alam mengajarkan bertahan.<span> KAPPAL mengajarkan berjalan bersama.</span></h2>
+            <h2>Belajar dari alam. <span>Tumbuh bersama KAPPAL.</span></h2>
             <p>
-              Pendidikan dasar, latihan lapangan, pendakian, kegiatan lingkungan, dan perjalanan lintas angkatan
-              membentuk persaudaraan yang tetap terhubung melalui nama angkatan dan nomor rimba.
+              KAPPAL merupakan organisasi pelajar yang bergerak di bidang kepencintaalaman dan lingkungan.
+              Di sini kami belajar mengenal alam, menjaga lingkungan, melatih diri, dan saling menjaga sebagai kawan seperjalanan.
             </p>
             <div className="khome-values">
               <span>PERSAUDARAAN</span><span>KEBERANIAN</span><span>TANGGUNG JAWAB</span><span>KEPEDULIAN ALAM</span>
@@ -80,18 +66,18 @@ export default async function Home() {
       <section className="khome-moments">
         <div className="shell">
           <div className="khome-moments-head">
-            <div><div className="khome-section-kicker khome-section-kicker-light">02 · MOMEN KEBERSAMAAN</div><h2>Naik bersama. Bertahan bersama. Pulang membawa cerita.</h2></div>
-            <p>Alam menjadi ruang belajar untuk mengenal batas diri, menjaga kawan seperjalanan, dan membawa pulang cerita yang terus hidup lintas generasi.</p>
+            <div><div className="khome-section-kicker khome-section-kicker-light">02 · KEGIATAN KAPPAL</div><h2>Belajar di alam, bertumbuh bersama.</h2></div>
+            <p>Dari pendakian sampai kegiatan lingkungan, setiap perjalanan memberi kesempatan untuk belajar, bekerja sama, dan lebih dekat dengan alam.</p>
           </div>
           <div className="khome-photo-story">
             <article className="khome-photo-card khome-photo-card-main" style={{ backgroundImage: `url(${HOME_PHOTOS.ridge})` }}>
-              <div className="khome-photo-overlay" /><div className="khome-photo-copy"><span>JEJAK · PENDAKIAN</span><h3>Berjalan bersama sampai kembali bersama.</h3></div>
+              <div className="khome-photo-overlay" /><div className="khome-photo-copy"><span>JEJAK · PENDAKIAN</span><h3>Menjaga langkah dan menjaga kawan.</h3></div>
             </article>
             <article className="khome-photo-card khome-photo-card-camp" style={{ backgroundImage: `url(${HOME_PHOTOS.camp})` }}>
-              <div className="khome-photo-overlay" /><div className="khome-photo-copy compact"><span>MALAM · KEBERSAMAAN</span><h3>Ruang untuk berbagi cerita setelah perjalanan panjang.</h3></div>
+              <div className="khome-photo-overlay" /><div className="khome-photo-copy compact"><span>MALAM · KEBERSAMAAN</span><h3>Capeknya sama, ceritanya jadi lebih seru.</h3></div>
             </article>
             <article className="khome-photo-card khome-photo-card-trail" style={{ backgroundImage: `url(${HOME_PHOTOS.hike})` }}>
-              <div className="khome-photo-overlay" /><div className="khome-photo-copy compact"><span>JALUR · PERJALANAN</span><h3>Setiap langkah membawa tanggung jawab untuk menjaga satu sama lain.</h3></div>
+              <div className="khome-photo-overlay" /><div className="khome-photo-copy compact"><span>JALUR · PERJALANAN</span><h3>Belajar membaca medan dan menghargai alam.</h3></div>
             </article>
           </div>
         </div>
@@ -101,12 +87,12 @@ export default async function Home() {
         <div className="shell heritage-founders-home-grid">
           <div className="heritage-founders-copy">
             <div className="khome-section-kicker">03 · ELANG RIMBA</div>
-            <h2>Dari lima nama, perjalanan lintas generasi dimulai.</h2>
+            <h2>Mengenal mereka yang memulai KAPPAL.</h2>
             <p>
-              Arsip KAPPAL mencatat lima Instruktur/Pendiri dalam kelompok Elang Rimba.
-              Nama-nama ini menjadi bagian dari awal perjalanan yang kemudian diteruskan oleh setiap angkatan.
+              Elang Rimba adalah kelompok Instruktur/Pendiri yang menjadi bagian penting dari awal perjalanan KAPPAL.
+              Dari mereka, kegiatan dan semangat KAPPAL terus dilanjutkan dari satu angkatan ke angkatan berikutnya.
             </p>
-            <Link href="/pendiri" className="khome-text-link">Buka jejak pendiri <span>↗</span></Link>
+            <Link href="/pendiri" className="khome-text-link">Kenal para pendiri <span>↗</span></Link>
           </div>
           <div className="heritage-founder-list">
             {founders.map((founder, index) => (
@@ -124,9 +110,9 @@ export default async function Home() {
         <div className="shell khome-generation-layout">
           <div className="khome-generation-copy">
             <div className="khome-section-kicker">04 · LINTAS GENERASI</div>
-            <h2>Setiap angkatan punya nama. Setiap nama punya jejak.</h2>
-            <p>Arsip angkatan yang tercatat membentang dari WANARA hingga KELABANG, dengan Korum dan tahun Pendidikan Dasar sebagai bagian dari identitas generasi.</p>
-            <Link href="/angkatan" className="khome-text-link">Lihat seluruh angkatan <span>↗</span></Link>
+            <h2>Dari satu angkatan, lahir banyak cerita.</h2>
+            <p>Setiap angkatan punya nama, teman seperjalanan, dan cerita yang berbeda. Semua menjadi bagian dari perjalanan KAPPAL dari tahun ke tahun.</p>
+            <Link href="/angkatan" className="khome-text-link">Lihat angkatan KAPPAL <span>↗</span></Link>
           </div>
           <div className="khome-generation-list">
             {featuredGenerations.map((generation) => (
@@ -148,9 +134,9 @@ export default async function Home() {
           </div>
           <div className="khome-number-copy">
             <div className="khome-section-kicker khome-section-kicker-light">05 · NOMOR RIMBA</div>
-            <h2>Lebih dari nomor urut. <span>Identitas yang terhubung dengan generasi.</span></h2>
-            <p>Nomor rimba menghubungkan anggota dengan angkatan dan urutan keanggotaannya, sehingga jejak lintas generasi dapat ditelusuri melalui satu identitas yang konsisten.</p>
-            <Link href="/anggota" className="khome-btn khome-btn-primary">Temukan anggota <span>↗</span></Link>
+            <h2>Nomor rimba adalah bagian dari perjalanan.</h2>
+            <p>Setiap anggota memiliki nomor rimba yang menjadi bagian dari identitas dan perjalanan selama menjadi bagian dari KAPPAL. Dari nomor itu, kita bisa mengenal angkatan dan teman-teman seperjalanan.</p>
+            <Link href="/anggota" className="khome-btn khome-btn-primary">Cari nomor rimba <span>↗</span></Link>
           </div>
         </div>
       </section>
@@ -158,8 +144,8 @@ export default async function Home() {
       <section className="khome-archive heritage-home-archive">
         <div className="shell">
           <div className="khome-archive-head">
-            <div><div className="khome-section-kicker">06 · ARSIP KENANGAN</div><h2>Perjalanan disimpan agar dapat ditemukan kembali.</h2></div>
-            <Link href="/kenangan" className="khome-text-link">Buka museum digital <span>↗</span></Link>
+            <div><div className="khome-section-kicker">06 · KENANGAN</div><h2>Setiap perjalanan punya cerita untuk dikenang.</h2></div>
+            <Link href="/kenangan" className="khome-text-link">Lihat kenangan <span>↗</span></Link>
           </div>
           {featuredMemories.length > 0 ? (
             <div className="khome-memory-grid">
@@ -177,14 +163,14 @@ export default async function Home() {
             <div className="heritage-real-empty">
               <span>ARSIP PUBLIK</span>
               <h3>Belum ada kenangan yang dipublikasikan.</h3>
-              <p>Jumlah arsip publik saat ini tercatat {stats.memories}. Direktori akan menampilkan dokumentasi yang sudah masuk dan berstatus publik.</p>
+              <p>Saat ini belum ada dokumentasi yang ditampilkan. Arsip akan bertambah seiring kenangan KAPPAL yang didokumentasikan dan dibagikan.</p>
             </div>
           )}
         </div>
       </section>
 
       <section className="khome-closing">
-        <div className="shell khome-closing-inner"><span>KAPPAL</span><blockquote>“Satria Wira Dharma Buana”</blockquote><p>Menjaga alam. Menjaga saudara. Menjaga jejak lintas generasi.</p></div>
+        <div className="shell khome-closing-inner"><span>KAPPAL</span><blockquote>“Satria Wira Dharma Buana”</blockquote><p>Belajar dari alam. Peduli lingkungan. Bersama dalam perjalanan.</p></div>
       </section>
     </>
   );
