@@ -146,125 +146,311 @@ function Login({ login, setLogin, onSubmit, error }: any) {
   );
 }
 
-function AdminShell({ section, setSection, signOut }: { section: Section; setSection: (s: Section)=>void; signOut:()=>void }) {
- const [data,setData]=useState<Row[]>([]); const [overview,setOverview]=useState<Row>({}); const [content,setContent]=useState<Row>({}); const [refresh,setRefresh]=useState(0); const [search,setSearch]=useState("");
- useEffect(()=>{ (async()=>{ if(section==="dashboard") setOverview(await api("/api/admin/overview")); if(section==="beranda"||section==="tentang"){const rows=await api("/api/admin/content"); setContent(Object.fromEntries(rows.map((x:Row)=>[x.content_key,x.content_value])));} if(["angkatan","anggota","kenangan","pendiri"].includes(section)) setData(await api(`/api/admin/${section === "angkatan" ? "generations" : section === "anggota" ? "members" : section === "kenangan" ? "memories" : "founders"}`)); })(); },[section,refresh]);
- const filtered=useMemo(()=>data.filter(x=>JSON.stringify(x).toLowerCase().includes(search.toLowerCase())),[data,search]);
- return <main className="kadmin"><aside className="kadmin-side"><Link href="/" className="kadmin-logo">KAPPAL<span>Panel Pengelola</span></Link><div className="kadmin-menu">{(["dashboard","beranda","tentang","angkatan","anggota","kenangan","pendiri","pengaturan"] as Section[]).map(s=><button key={s} className={section===s?"active":""} onClick={()=>setSection(s)}>{labels[s]}</button>)}</div><div className="kadmin-side-bottom"><small>Administrator</small><button onClick={signOut}>Keluar</button></div></aside><section className="kadmin-main"><header><div><span className="kadmin-eyebrow">KAPPAL · PANEL PENGELOLA</span><h1>{labels[section]}</h1></div><span className="kadmin-live"><i/> Website aktif</span></header><div className="kadmin-content">{section==="dashboard"&&<Dashboard overview={overview} />}{(section==="beranda"||section==="tentang")&&<ContentEditor section={section} content={content} setContent={setContent} refresh={()=>setRefresh(refresh+1)} />}{["angkatan","anggota","kenangan","pendiri"].includes(section)&&<CrudList section={section} rows={filtered} search={search} setSearch={setSearch} refresh={()=>setRefresh(refresh+1)} />}{section==="pengaturan"&&<Settings/>}</div></section><AdminStyles/></main>;
+
+function AdminShell({
+  section,
+  setSection,
+  signOut,
+}: {
+  section: Section;
+  setSection: (s: Section) => void;
+  signOut: () => void;
+}) {
+  const [data, setData] = useState<Row[]>([]);
+  const [overview, setOverview] = useState<Row>({});
+  const [content, setContent] = useState<Row>({});
+  const [generations, setGenerations] = useState<Row[]>([]);
+  const [refresh, setRefresh] = useState(0);
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
+  const [loadedSection, setLoadedSection] = useState<Section | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        if (section === "dashboard") {
+          const result = await api("/api/admin/overview");
+          if (active) setOverview(result as Row);
+        } else if (section === "beranda" || section === "tentang") {
+          const rows = (await api("/api/admin/content")) as Row[];
+          if (active) {
+            setContent(Object.fromEntries(rows.map((row) => [row.content_key, row.content_value])));
+          }
+        } else if (["angkatan", "anggota", "kenangan", "pendiri"].includes(section)) {
+          const endpoint = section === "angkatan" ? "generations" : section === "anggota" ? "members" : section === "kenangan" ? "memories" : "founders";
+          const promises: Promise<unknown>[] = [api(`/api/admin/${endpoint}`)];
+          if (section === "anggota" || section === "kenangan") promises.push(api("/api/admin/generations"));
+          const results = await Promise.all(promises);
+          if (active) {
+            setData((results[0] as Row[]) ?? []);
+            if (results[1]) setGenerations((results[1] as Row[]) ?? []);
+          }
+        }
+        if (active) {
+          setError("");
+          setLoadedSection(section);
+        }
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Panel belum dapat memuat data.");
+          setLoadedSection(section);
+        }
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [section, refresh]);
+
+  const filtered = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    if (!needle) return data;
+    return data.filter((row) => JSON.stringify(row).toLowerCase().includes(needle));
+  }, [data, search]);
+
+  const refreshAll = () => setRefresh((value) => value + 1);
+
+  return (
+    <main className="kadmin">
+      <aside className="kadmin-side">
+        <Link href="/" className="kadmin-logo">
+          KAPPAL<span>Panel Pengelola</span>
+        </Link>
+
+        <nav className="kadmin-menu" aria-label="Navigasi panel pengelola">
+          {(["dashboard", "beranda", "tentang", "angkatan", "anggota", "kenangan", "pendiri", "pengaturan"] as Section[]).map((item) => (
+            <button key={item} type="button" className={section === item ? "active" : ""} onClick={() => setSection(item)}>
+              {labels[item]}
+            </button>
+          ))}
+        </nav>
+
+        <div className="kadmin-side-bottom">
+          <small>Administrator</small>
+          <button type="button" onClick={signOut}>Keluar</button>
+        </div>
+      </aside>
+
+      <section className="kadmin-main">
+        <header className="kadmin-main-head">
+          <div>
+            <span className="kadmin-eyebrow">KAPPAL · PANEL PENGELOLA</span>
+            <h1>{labels[section]}</h1>
+          </div>
+          <span className="kadmin-live"><i /> Website aktif</span>
+        </header>
+
+        <div className="kadmin-content">
+          {error && (
+            <div className="kadmin-error" role="alert">
+              <strong>Panel belum dapat memuat data.</strong>
+              <span>{error}</span>
+              <button type="button" onClick={refreshAll}>Coba lagi</button>
+            </div>
+          )}
+
+          {section === "dashboard" && <Dashboard overview={overview} />}
+          {(section === "beranda" || section === "tentang") && (
+            <ContentEditor section={section} content={content} setContent={setContent} refresh={refreshAll} />
+          )}
+          {["angkatan", "anggota", "kenangan", "pendiri"].includes(section) && (
+            <CrudList
+              section={section}
+              rows={loadedSection === section ? filtered : []}
+              generations={generations}
+              search={search}
+              setSearch={setSearch}
+              refresh={refreshAll}
+            />
+          )}
+          {section === "pengaturan" && <Settings />}
+        </div>
+      </section>
+
+      <AdminStyles />
+    </main>
+  );
 }
 
-const labels:Record<Section,string>={dashboard:"Dashboard",beranda:"Beranda",tentang:"Tentang KAPPAL",angkatan:"Angkatan",anggota:"Anggota",kenangan:"Kenangan",pendiri:"Elang Rimba",pengaturan:"Pengaturan"};
-async function api(path:string, init:RequestInit = {}) {
+const labels: Record<Section, string> = {
+  dashboard: "Dashboard",
+  beranda: "Beranda",
+  tentang: "Tentang KAPPAL",
+  angkatan: "Angkatan",
+  anggota: "Anggota",
+  kenangan: "Kenangan",
+  pendiri: "Elang Rimba",
+  pengaturan: "Pengaturan",
+};
+
+async function api(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
 
   let response: Response;
   try {
-    response = await fetch(`${API}${path}`, { ...init, credentials: "include", headers });
+    response = await fetch(`${API}${path}`, { ...init, credentials: "include", headers, cache: "no-store" });
   } catch {
-    throw new Error(`Tidak dapat menghubungi API KAPPAL di ${API}. Periksa backend dan CORS.`);
+    throw new Error(`Tidak dapat menghubungi API KAPPAL di ${API}. Periksa backend dan konfigurasi CORS.`);
   }
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Error(body.message || `Request gagal (${response.status})`);
+    throw new Error(body.message || `Request gagal (${response.status}).`);
   }
-  return response.status === 204 ? null : response.json();
+  if (response.status === 204) return null;
+  return response.json();
 }
 
-function Dashboard({overview}:{overview:Row}){return <><div className="kadmin-welcome"><div><span className="kadmin-eyebrow">SELAMAT DATANG</span><h2>Kelola cerita KAPPAL dari sini.</h2><p>Tambahkan anggota, perbarui angkatan, simpan kenangan kegiatan, dan jaga informasi KAPPAL tetap rapi untuk generasi berikutnya.</p></div><Link className="kadmin-outline" href="/">Lihat website ↗</Link></div><div className="kadmin-stats">{[[overview.generations||0,"Angkatan"],[overview.members||0,"Nomor rimba"],[overview.memories||0,"Kenangan"],[overview.founders||0,"Elang Rimba"]].map(([n,l])=><div key={String(l)}><strong>{n}</strong><span>{l}</span></div>)}</div><div className="kadmin-note"><b>Catatan</b><p>Data di panel ini tersimpan langsung ke database melalui API admin.</p></div></>}
+function Dashboard({ overview }: { overview: Row }) {
+  return (
+    <>
+      <div className="kadmin-welcome">
+        <div>
+          <span className="kadmin-eyebrow">SELAMAT DATANG</span>
+          <h2>Kelola cerita KAPPAL dari sini.</h2>
+          <p>Kelola angkatan, anggota, nomor rimba, kenangan, dan informasi KAPPAL dari satu tempat.</p>
+        </div>
+        <Link className="kadmin-outline" href="/">Lihat website ↗</Link>
+      </div>
 
-const CONTENT_GROUPS = {
+      <div className="kadmin-stats">
+        {[
+          [overview.generations || 0, "Angkatan"],
+          [overview.members || 0, "Anggota"],
+          [overview.memories || 0, "Kenangan"],
+          [overview.founders || 0, "Elang Rimba"],
+        ].map(([number, label]) => (
+          <div key={String(label)}><strong>{number}</strong><span>{label}</span></div>
+        ))}
+      </div>
+
+      <div className="kadmin-note">
+        <b>Catatan</b>
+        <p>Data panel tersimpan langsung ke database melalui API admin.</p>
+      </div>
+    </>
+  );
+}
+
+type ContentField = readonly [key: string, label: string, type: "input" | "textarea"];
+type ContentGroup = readonly [number: string, title: string, description: string, fields: readonly ContentField[]];
+
+const CONTENT_GROUPS: Record<"beranda" | "tentang", readonly ContentGroup[]> = {
   beranda: [
-    { title: "01 · Hero", description: "Tulisan utama yang pertama kali dilihat pengunjung website.", fields: [
-      ["home.hero.title", "Judul utama", "input"], ["home.hero.description", "Deskripsi", "textarea"],
-      ["home.hero.primary_label", "Tombol utama", "input"], ["home.hero.secondary_label", "Tombol kedua", "input"],
-    ]},
-    { title: "02 · Tentang KAPPAL", description: "Intro singkat yang tampil setelah hero.", fields: [
-      ["home.intro.kicker", "Label section", "input"], ["home.intro.title", "Judul", "input"],
-      ["home.intro.description", "Deskripsi", "textarea"], ["home.intro.values", "Nilai utama", "input"],
-    ]},
-    { title: "03 · Kegiatan", description: "Headline dan teks pengantar bagian foto kegiatan.", fields: [
-      ["home.moments.kicker", "Label section", "input"], ["home.moments.title", "Judul", "input"],
-      ["home.moments.description", "Deskripsi", "textarea"], ["home.moment1.label", "Kegiatan 1 · Label", "input"],
-      ["home.moment1.title", "Kegiatan 1 · Judul", "input"], ["home.moment2.label", "Kegiatan 2 · Label", "input"],
-      ["home.moment2.title", "Kegiatan 2 · Judul", "input"], ["home.moment3.label", "Kegiatan 3 · Label", "input"],
+    ["01", "Hero", "Tulisan utama yang pertama kali dilihat pengunjung.", [
+      ["home.hero.title", "Judul utama", "input"],
+      ["home.hero.description", "Deskripsi", "textarea"],
+      ["home.hero.primary_label", "Tombol utama", "input"],
+      ["home.hero.secondary_label", "Tombol kedua", "input"],
+    ]],
+    ["02", "Tentang KAPPAL", "Intro singkat yang tampil setelah hero.", [
+      ["home.intro.kicker", "Label section", "input"],
+      ["home.intro.title", "Judul", "input"],
+      ["home.intro.description", "Deskripsi", "textarea"],
+      ["home.intro.values", "Nilai utama", "input"],
+    ]],
+    ["03", "Kegiatan", "Headline dan teks pengantar bagian kegiatan.", [
+      ["home.moments.kicker", "Label section", "input"],
+      ["home.moments.title", "Judul", "input"],
+      ["home.moments.description", "Deskripsi", "textarea"],
+      ["home.moment1.label", "Kegiatan 1 · Label", "input"],
+      ["home.moment1.title", "Kegiatan 1 · Judul", "input"],
+      ["home.moment2.label", "Kegiatan 2 · Label", "input"],
+      ["home.moment2.title", "Kegiatan 2 · Judul", "input"],
+      ["home.moment3.label", "Kegiatan 3 · Label", "input"],
       ["home.moment3.title", "Kegiatan 3 · Judul", "input"],
-    ]},
-    { title: "04 · Elang Rimba", description: "Bagian pengantar pendiri yang tampil di Beranda.", fields: [
-      ["home.founders.kicker", "Label section", "input"], ["home.founders.title", "Judul", "input"],
-      ["home.founders.description", "Deskripsi", "textarea"], ["home.founders.link_label", "Teks tautan", "input"],
-    ]},
-    { title: "05 · Lintas Generasi", description: "Bagian ringkasan angkatan di Beranda.", fields: [
-      ["home.generations.kicker", "Label section", "input"], ["home.generations.title", "Judul", "input"],
-      ["home.generations.description", "Deskripsi", "textarea"], ["home.generations.link_label", "Teks tautan", "input"],
-    ]},
-    { title: "06 · Nomor Rimba", description: "Bagian edukasi nomor rimba di Beranda.", fields: [
-      ["home.number.kicker", "Label section", "input"], ["home.number.title", "Judul", "input"],
-      ["home.number.description", "Deskripsi", "textarea"], ["home.number.button_label", "Tombol", "input"],
-    ]},
-    { title: "07 · Kenangan", description: "Headline arsip kenangan di Beranda.", fields: [
-      ["home.archive.kicker", "Label section", "input"], ["home.archive.title", "Judul", "input"],
+    ]],
+    ["04", "Elang Rimba", "Pengantar pendiri di Beranda.", [
+      ["home.founders.kicker", "Label section", "input"],
+      ["home.founders.title", "Judul", "input"],
+      ["home.founders.description", "Deskripsi", "textarea"],
+      ["home.founders.link_label", "Teks tautan", "input"],
+    ]],
+    ["05", "Lintas Generasi", "Ringkasan angkatan di Beranda.", [
+      ["home.generations.kicker", "Label section", "input"],
+      ["home.generations.title", "Judul", "input"],
+      ["home.generations.description", "Deskripsi", "textarea"],
+      ["home.generations.link_label", "Teks tautan", "input"],
+    ]],
+    ["06", "Nomor Rimba", "Bagian edukasi nomor rimba di Beranda.", [
+      ["home.number.kicker", "Label section", "input"],
+      ["home.number.title", "Judul", "input"],
+      ["home.number.description", "Deskripsi", "textarea"],
+      ["home.number.button_label", "Tombol", "input"],
+    ]],
+    ["07", "Kenangan", "Headline arsip kenangan di Beranda.", [
+      ["home.archive.kicker", "Label section", "input"],
+      ["home.archive.title", "Judul", "input"],
       ["home.archive.link_label", "Teks tautan", "input"],
-    ]},
+    ]],
   ],
   tentang: [
-    { title: "01 · Hero", description: "Headline halaman Tentang KAPPAL.", fields: [
-      ["about.hero.kicker", "Label", "input"], ["about.hero.title", "Judul", "input"], ["about.hero.motto", "Semboyan", "textarea"],
-    ]},
-    { title: "02 · Pengantar", description: "Penjelasan utama tentang identitas KAPPAL.", fields: [
-      ["about.intro.label", "Label organisasi", "input"], ["about.intro.title", "Judul", "input"], ["about.intro.description", "Deskripsi", "textarea"],
-    ]},
-    { title: "03 · Elang Rimba", description: "Teks bagian pendiri pada halaman Tentang.", fields: [
-      ["about.founders.kicker", "Label", "input"], ["about.founders.title", "Judul", "input"],
-      ["about.founders.description", "Deskripsi", "textarea"], ["about.founders.link_label", "Teks tautan", "input"],
-    ]},
-    { title: "04 · Empat Pilar", description: "Judul dan penjelasan nilai utama KAPPAL.", fields: [
-      ["about.pillar1.title", "Pilar 1 · Judul", "input"], ["about.pillar1.description", "Pilar 1 · Deskripsi", "textarea"],
-      ["about.pillar2.title", "Pilar 2 · Judul", "input"], ["about.pillar2.description", "Pilar 2 · Deskripsi", "textarea"],
-      ["about.pillar3.title", "Pilar 3 · Judul", "input"], ["about.pillar3.description", "Pilar 3 · Deskripsi", "textarea"],
-      ["about.pillar4.title", "Pilar 4 · Judul", "input"], ["about.pillar4.description", "Pilar 4 · Deskripsi", "textarea"],
-    ]},
-    { title: "05 · Penutup", description: "Semboyan dan tombol pada bagian akhir halaman Tentang.", fields: [
-      ["about.creed.label", "Label", "input"], ["about.creed.title", "Semboyan", "textarea"], ["about.creed.button_label", "Tombol", "input"],
-    ]},
+    ["01", "Hero", "Headline halaman Tentang KAPPAL.", [
+      ["about.hero.kicker", "Label", "input"],
+      ["about.hero.title", "Judul", "input"],
+      ["about.hero.motto", "Semboyan", "textarea"],
+    ]],
+    ["02", "Pengantar", "Identitas utama organisasi.", [
+      ["about.intro.label", "Label organisasi", "input"],
+      ["about.intro.title", "Judul", "input"],
+      ["about.intro.description", "Deskripsi", "textarea"],
+    ]],
+    ["03", "Elang Rimba", "Teks bagian pendiri pada halaman Tentang.", [
+      ["about.founders.kicker", "Label", "input"],
+      ["about.founders.title", "Judul", "input"],
+      ["about.founders.description", "Deskripsi", "textarea"],
+      ["about.founders.link_label", "Teks tautan", "input"],
+    ]],
+    ["04", "Empat pilar", "Nilai utama KAPPAL.", [
+      ["about.pillar1.title", "Pilar 1 · Judul", "input"],
+      ["about.pillar1.description", "Pilar 1 · Deskripsi", "textarea"],
+      ["about.pillar2.title", "Pilar 2 · Judul", "input"],
+      ["about.pillar2.description", "Pilar 2 · Deskripsi", "textarea"],
+      ["about.pillar3.title", "Pilar 3 · Judul", "input"],
+      ["about.pillar3.description", "Pilar 3 · Deskripsi", "textarea"],
+      ["about.pillar4.title", "Pilar 4 · Judul", "input"],
+      ["about.pillar4.description", "Pilar 4 · Deskripsi", "textarea"],
+    ]],
+    ["05", "Penutup", "Semboyan dan tombol akhir halaman Tentang.", [
+      ["about.creed.label", "Label", "input"],
+      ["about.creed.title", "Semboyan", "textarea"],
+      ["about.creed.button_label", "Tombol", "input"],
+    ]],
   ],
-} as const;
-
-type ContentField = readonly [string, string, "input" | "textarea"];
-type ContentGroup = {
-  title: string;
-  description: string;
-  fields: readonly ContentField[];
 };
 
-type ContentGroups = {
-  beranda: readonly ContentGroup[];
-  tentang: readonly ContentGroup[];
-};
-
-const typedContentGroups = CONTENT_GROUPS as ContentGroups;
-
-function ContentEditor({section,content,setContent,refresh}:{section:Section;content:Row;setContent:(x:Row)=>void;refresh:()=>void}) {
-  const groups: readonly ContentGroup[] = section === "beranda" || section === "tentang" ? typedContentGroups[section] : [];
+function ContentEditor({
+  section,
+  content,
+  setContent,
+  refresh,
+}: {
+  section: "beranda" | "tentang";
+  content: Row;
+  setContent: (value: Row) => void;
+  refresh: () => void;
+}) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const fields = groups.flatMap((group) => group.fields);
+  const groups = CONTENT_GROUPS[section];
+  const fields = groups.flatMap((group) => group[3]);
 
   async function save() {
-    setSaving(true); setMessage(""); setError("");
+    setSaving(true);
+    setMessage("");
+    setError("");
     try {
-      for (const [key, label] of fields) {
-        try {
-          await api(`/api/admin/content/${encodeURIComponent(key)}`, {
-            method: "PUT",
-            body: JSON.stringify({ value: String(content[key] ?? "") }),
-          });
-        } catch (err) {
-          const detail = err instanceof Error ? err.message : "Request gagal.";
-          throw new Error(`${label} (${key}): ${detail}`);
-        }
+      for (const [key] of fields) {
+        await api(`/api/admin/content/${encodeURIComponent(key)}`, {
+          method: "PUT",
+          body: JSON.stringify({ value: String(content[key] ?? "") }),
+        });
       }
       setMessage("Perubahan berhasil disimpan.");
       refresh();
@@ -275,102 +461,262 @@ function ContentEditor({section,content,setContent,refresh}:{section:Section;con
     }
   }
 
-  return <div className="kadmin-editor kadmin-content-editor">
-    <p className="kadmin-description">Kelola tulisan halaman publik. Perubahan disimpan ke database dan digunakan langsung oleh website KAPPAL.</p>
-    {groups.map((group) => <section key={group.title} className="kadmin-content-group">
-      <div><span className="kadmin-section-number">{group.title.split(" · ")[0]}</span><h2>{group.title.split(" · ")[1] || group.title}</h2><p>{group.description}</p></div>
-      <div className="kadmin-content-fields">
-        {group.fields.map(([key,label,type]) => <label key={key}>{label}
-          {type === "textarea" ? <textarea value={content[key] || ""} onChange={(e)=>setContent({...content,[key]:e.target.value})} rows={5} /> : <input value={content[key] || ""} onChange={(e)=>setContent({...content,[key]:e.target.value})} />}
-          {key === "home.intro.values" && <small>Pisahkan dengan koma, contoh: PERSAUDARAAN, KEBERANIAN, TANGGUNG JAWAB.</small>}
-        </label>)}
+  return (
+    <div className="kadmin-editor">
+      <div className="kadmin-editor-head">
+        <div>
+          <span className="kadmin-eyebrow">KONTEN WEBSITE</span>
+          <h2>{section === "beranda" ? "Beranda" : "Tentang KAPPAL"}</h2>
+          <p className="kadmin-description">Kelola tulisan yang digunakan di halaman publik. Perubahan disimpan ke database.</p>
+        </div>
+        <Link href={section === "beranda" ? "/" : "/tentang"} className="kadmin-outline">Lihat website ↗</Link>
       </div>
-    </section>)}
-    {error && <div className="kadmin-save-error" role="alert"><b>Gagal menyimpan.</b><span>{error}</span></div>}
-    {message && <div className="kadmin-save-success" role="status">{message}</div>}
-    <button className="kadmin-primary" onClick={save} disabled={saving}>{saving ? "Menyimpan..." : "Simpan perubahan"}</button>
-  </div>;
+
+      {groups.map(([number, title, description, groupFields]) => (
+        <section className="kadmin-content-group" key={number}>
+          <div className="kadmin-content-group-head">
+            <span>{number}</span>
+            <div><h3>{title}</h3><p>{description}</p></div>
+          </div>
+          <div className="kadmin-form-grid">
+            {groupFields.map(([key, label, type]) => (
+              <label key={key} className={type === "textarea" ? "wide" : ""}>
+                <span>{label}</span>
+                {type === "textarea" ? (
+                  <textarea value={String(content[key] ?? "")} onChange={(e) => setContent({ ...content, [key]: e.target.value })} rows={5} />
+                ) : (
+                  <input value={String(content[key] ?? "")} onChange={(e) => setContent({ ...content, [key]: e.target.value })} />
+                )}
+                <small>{key}</small>
+              </label>
+            ))}
+          </div>
+        </section>
+      ))}
+
+      {error && <div className="kadmin-error"><strong>Gagal menyimpan.</strong><span>{error}</span></div>}
+      {message && <div className="kadmin-success">{message}</div>}
+      <button className="kadmin-primary" type="button" disabled={saving} onClick={save}>{saving ? "Menyimpan..." : "Simpan perubahan"}</button>
+    </div>
+  );
 }
 
-function CrudList({section,rows,search,setSearch,refresh}:{section:Section;rows:Row[];search:string;setSearch:(s:string)=>void;refresh:()=>void}){const [editing,setEditing]=useState<Row|null>(null); const singular=section==="angkatan"?"Angkatan":section==="anggota"?"Anggota":section==="kenangan"?"Kenangan":"Pendiri"; return <div><div className="kadmin-list-head"><div><p className="kadmin-description">Kelola {singular.toLowerCase()} KAPPAL.</p></div><button className="kadmin-primary" onClick={()=>setEditing({})}>+ Tambah {singular}</button></div><div className="kadmin-toolbar"><input placeholder={`Cari ${singular.toLowerCase()}...`} value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="kadmin-table">{rows.map((r:Row)=><div className="kadmin-row" key={r.id}><div><b>{r.full_name||r.name||r.title}</b><small>{r.generation_name||r.code||r.nickname||r.location||r.role_label}</small></div><span>{r.forest_prefix&&`${r.forest_prefix} ${r.forest_sequence} ${r.generation_code}`}</span><span>{r.year||r.event_date||r.membership_status||r.group_name||""}</span><div><button onClick={()=>setEditing(r)}>Edit</button><button onClick={async()=>{if(confirm(`Hapus ${r.full_name||r.name||r.title}?`)){await api(`/api/admin/${section==="angkatan"?"generations":section==="anggota"?"members":section==="kenangan"?"memories":"founders"}/${r.id}`,{method:"DELETE"});refresh();}}}>Hapus</button></div></div>)}</div>{editing&&<EditorModal section={section} row={editing} close={()=>setEditing(null)} done={()=>{setEditing(null);refresh();}}/>}</div>}
+function CrudList({
+  section,
+  rows,
+  generations,
+  search,
+  setSearch,
+  refresh,
+}: {
+  section: Section;
+  rows: Row[];
+  generations: Row[];
+  search: string;
+  setSearch: (value: string) => void;
+  refresh: () => void;
+}) {
+  const [editing, setEditing] = useState<Row | null>(null);
+  const [modalError, setModalError] = useState("");
+  const singular = section === "angkatan" ? "Angkatan" : section === "anggota" ? "Anggota" : section === "kenangan" ? "Kenangan" : "Pendiri";
 
-function EditorModal({section,row,close,done}:{section:Section;row:Row;close:()=>void;done:()=>void}) {
-  const [form,setForm]=useState<Row>({...row});
-  const [generations,setGenerations]=useState<Row[]>([]);
-  const [loadingGenerations,setLoadingGenerations]=useState(section === "anggota");
-  const key=section==="angkatan"?"generations":section==="anggota"?"members":section==="kenangan"?"memories":"founders";
-  const isNew=!row.id;
-
-  useEffect(()=>{
-    if(section !== "anggota") return;
-    let active = true;
-    api("/api/admin/generations")
-      .then((rows)=>{
-        if (!active) return;
-        setGenerations(rows as Row[]);
-        setLoadingGenerations(false);
-      })
-      .catch(() => {
-        if (active) setLoadingGenerations(false);
-      });
-    return ()=>{ active=false; };
-  },[section]);
-
-  async function save(){
-    if(section === "anggota" && (!form.fullName?.trim() || !form.forestSequence?.trim() || !form.generationId)) {
-      alert("Nama lengkap, nomor rimba, dan angkatan wajib diisi.");
-      return;
+  async function remove(row: Row) {
+    if (!confirm(`Hapus ${row.full_name || row.name || row.title || "data ini"}?`)) return;
+    try {
+      const endpoint = section === "angkatan" ? "generations" : section === "anggota" ? "members" : section === "kenangan" ? "memories" : "founders";
+      await api(`/api/admin/${endpoint}/${row.id}`, { method: "DELETE" });
+      refresh();
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : "Data gagal dihapus.");
     }
-    await api(`/api/admin/${key}${isNew?"":`/${row.id}`}`,{method:isNew?"POST":"PUT",body:JSON.stringify(form)});
-    done();
   }
 
-  return <div className="kadmin-modal"><div className="kadmin-modal-card">
-    <button className="close" onClick={close}>×</button>
-    <h2>{isNew?"Tambah":"Edit"} {labels[section]}</h2>
+  return (
+    <div>
+      <div className="kadmin-list-head">
+        <div>
+          <span className="kadmin-eyebrow">DATA PUBLIK</span>
+          <h2>{singular}</h2>
+          <p className="kadmin-description">Data yang ditampilkan di panel ini berasal langsung dari database KAPPAL.</p>
+        </div>
+        <button className="kadmin-primary" type="button" onClick={() => { setModalError(""); setEditing({}); }}>+ Tambah {singular}</button>
+      </div>
 
-    {section==="angkatan"&&<>
-      <Field label="Nama" v={form.name} set={v=>setForm({...form,name:v})}/>
-      <Field label="Kode" v={form.code} set={v=>setForm({...form,code:v})}/>
-      <Field label="Tahun" v={form.year} set={v=>setForm({...form,year:v})}/>
-      <Field label="Arti nama" v={form.meaning} set={v=>setForm({...form,meaning:v})}/>
-      <Field label="Deskripsi" v={form.description} set={v=>setForm({...form,description:v})}/>
-    </>}
+      <div className="kadmin-toolbar">
+        <input placeholder={`Cari ${singular.toLowerCase()}...`} value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
 
-    {section==="anggota"&&<>
-      <Field label="Nama lengkap" v={form.fullName} set={v=>setForm({...form,fullName:v})}/>
-      <label>Angkatan
-        <select value={form.generationId||""} onChange={e=>setForm({...form,generationId:e.target.value})} disabled={loadingGenerations}>
-          <option value="">{loadingGenerations ? "Memuat angkatan..." : "Pilih angkatan"}</option>
-          {generations.map((generation)=><option key={generation.id} value={generation.id}>{generation.generation_number ? `${String(generation.generation_number).padStart(2,"0")} · ` : ""}{generation.name}{generation.code ? ` (${generation.code})` : ""}</option>)}
-        </select>
-      </label>
-      <Field label="Nomor rimba" v={form.forestSequence} set={v=>setForm({...form,forestSequence:v})}/>
-    </>}
+      {modalError && <div className="kadmin-error"><strong>Aksi gagal.</strong><span>{modalError}</span></div>}
 
-    {section==="kenangan"&&<>
-      <Field label="Judul" v={form.title} set={v=>setForm({...form,title:v})}/>
-      <Field label="Generation ID" v={form.generationId} set={v=>setForm({...form,generationId:v})}/>
-      <Field label="Tanggal" v={form.eventDate} set={v=>setForm({...form,eventDate:v})}/>
-      <Field label="Lokasi" v={form.location} set={v=>setForm({...form,location:v})}/>
-      <Field label="Cerita" v={form.story} set={v=>setForm({...form,story:v})} area/>
-    </>}
+      {rows.length === 0 ? (
+        <div className="kadmin-empty">
+          <strong>Belum ada data yang dapat ditampilkan.</strong>
+          <span>{search ? "Tidak ada data yang cocok dengan pencarian." : "Jika data sudah ada di database, periksa endpoint API admin dan coba muat ulang."}</span>
+          <button type="button" onClick={refresh}>Muat ulang</button>
+        </div>
+      ) : (
+        <div className="kadmin-table">
+          {rows.map((row) => {
+            const forestNumber = row.forest_sequence || row.forestNumber || (row.forest_prefix ? `${row.forest_prefix} ${row.forest_sequence} ${row.generation_code}` : "");
+            const secondary = section === "angkatan" ? `${row.code || ""}${row.year ? ` · ${row.year}` : ""}` : section === "anggota" ? (row.generation_name || "") : section === "kenangan" ? (row.generation_name || row.location || "") : (row.nickname || row.role_label || "");
+            return (
+              <div className="kadmin-row" key={row.id}>
+                <div><b>{row.full_name || row.name || row.title}</b><small>{secondary}</small></div>
+                {section === "anggota" && <span className="kadmin-chip">{forestNumber}</span>}
+                {section === "angkatan" && <span className="kadmin-chip">#{row.generation_number ?? "—"}</span>}
+                {section === "kenangan" && <span className="kadmin-chip">{row.event_date || "Tanpa tanggal"}</span>}
+                {section === "pendiri" && <span className="kadmin-chip">{row.group_name || "Elang Rimba"}</span>}
+                <div className="kadmin-row-actions"><button type="button" onClick={() => setEditing(row)}>Edit</button><button type="button" onClick={() => void remove(row)}>Hapus</button></div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
-    {section==="pendiri"&&<>
-      <Field label="Nama" v={form.fullName} set={v=>setForm({...form,fullName:v})}/>
-      <Field label="Nama panggilan" v={form.nickname} set={v=>setForm({...form,nickname:v})}/>
-      <Field label="Urutan" v={form.sortOrder} set={v=>setForm({...form,sortOrder:v})}/>
-    </>}
-
-    <button className="kadmin-primary" onClick={save}>Simpan</button>
-  </div></div>;
+      {editing && (
+        <EditorModal
+          section={section}
+          row={editing}
+          generations={generations}
+          close={() => setEditing(null)}
+          done={() => { setEditing(null); refresh(); }}
+        />
+      )}
+    </div>
+  );
 }
 
-function Field({label,v,set,area=false}:{label:string;v:any;set:(x:string)=>void;area?:boolean}){return <label>{label}{area?<textarea value={v||""} onChange={e=>set(e.target.value)} rows={6}/>:<input value={v||""} onChange={e=>set(e.target.value)}/>}</label>}
-function Settings(){return <div className="kadmin-editor"><p className="kadmin-description">Akun admin memakai credential dari environment backend. Jangan simpan password admin di source code.</p><div className="kadmin-note"><b>Environment backend</b><p>KAPPAL_ADMIN_USERNAME · KAPPAL_ADMIN_PASSWORD · KAPPAL_ADMIN_SECRET</p></div></div>}
-function prettyKey(k:string){return k.split(".").pop()!.replaceAll("_"," ").replace(/\b\w/g,m=>m.toUpperCase())}
+function EditorModal({
+  section,
+  row,
+  generations,
+  close,
+  done,
+}: {
+  section: Section;
+  row: Row;
+  generations: Row[];
+  close: () => void;
+  done: () => void;
+}) {
+  const [form, setForm] = useState<Row>({ ...row });
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const key = section === "angkatan" ? "generations" : section === "anggota" ? "members" : section === "kenangan" ? "memories" : "founders";
+  const isNew = !row.id;
 
-function AdminStyles(){return <style jsx global>{`
-.kadmin,.kadmin *{box-sizing:border-box}.kadmin{min-height:100vh;background:#f4f1e8;color:#1c241e;font-family:Arial,Helvetica,sans-serif;display:flex}.kadmin-side{width:260px;background:#17231b;color:#eef1ea;padding:28px 20px;display:flex;flex-direction:column;gap:32px;position:sticky;top:0;height:100vh}.kadmin-logo{font-size:25px;font-weight:800;letter-spacing:.06em;color:#fff;text-decoration:none}.kadmin-logo span{display:block;font-size:11px;font-weight:500;letter-spacing:.08em;opacity:.58;margin-top:6px}.kadmin-menu{display:grid;gap:5px}.kadmin-menu button,.kadmin-side-bottom button{background:none;border:0;color:inherit;text-align:left;padding:11px 13px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px}.kadmin-menu button.active{background:#c87532;color:#fff}.kadmin-side-bottom{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid rgba(255,255,255,.1);padding-top:18px}.kadmin-side-bottom small{opacity:.55}.kadmin-main{flex:1;min-width:0}.kadmin-main header{height:92px;border-bottom:1px solid #d7d1c5;background:#faf8f2;padding:0 44px;display:flex;align-items:center;justify-content:space-between}.kadmin-eyebrow{font-size:10px;letter-spacing:.16em;font-weight:700;opacity:.52}.kadmin-main h1{margin:5px 0 0;font-size:30px;letter-spacing:-.03em}.kadmin-live{font-size:12px;color:#516053}.kadmin-live i{display:inline-block;width:7px;height:7px;background:#5b8f62;border-radius:50%;margin-right:8px}.kadmin-content{padding:44px;max-width:1280px}.kadmin-welcome{background:#27382b;color:#f5f2e9;border-radius:16px;padding:34px;display:flex;justify-content:space-between;gap:30px;align-items:flex-end}.kadmin-welcome h2{font-size:36px;line-height:1.05;max-width:620px;margin:10px 0 12px}.kadmin-welcome p{max-width:640px;color:#d5ddcf;line-height:1.7;margin:0}.kadmin-outline{border:1px solid rgba(255,255,255,.35);color:#fff;padding:12px 16px;text-decoration:none;border-radius:8px;font-size:13px}.kadmin-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}.kadmin-stats>div{background:#fffdf8;border:1px solid #ded8cb;padding:24px;border-radius:12px}.kadmin-stats strong{display:block;font-size:32px}.kadmin-stats span{display:block;margin-top:4px}.kadmin-note{background:#eee8da;border:1px solid #dcd3c2;padding:18px;border-radius:10px}.kadmin-note p{margin:5px 0 0;opacity:.7}.kadmin-description{color:#687066;line-height:1.7;max-width:760px}.kadmin-editor input,.kadmin-editor textarea{color:#1c241e!important;-webkit-text-fill-color:#1c241e!important;caret-color:#1c241e!important}.kadmin-editor input::placeholder,.kadmin-editor textarea::placeholder{color:#8b8f88!important;opacity:1}.kadmin-modal-card select{width:100%;border:1px solid #d8d1c4;background:#fffdf9;color:#1c241e;border-radius:8px;padding:12px 13px;font:inherit;outline:none}.kadmin-modal-card select:focus{border-color:#8b9a8a;box-shadow:0 0 0 3px rgba(94,117,94,.12)}.kadmin-content-group{display:grid;grid-template-columns:minmax(220px,.65fr) minmax(0,1fr);gap:28px;padding:28px 0;border-top:1px solid #ddd6c9}.kadmin-content-group:first-of-type{border-top:0;padding-top:0}.kadmin-content-group h2{margin:3px 0 7px;font-size:20px}.kadmin-content-group p{margin:0;color:#71766f;line-height:1.65}.kadmin-section-number{font-size:10px;font-weight:800;letter-spacing:.16em;color:#c87532}.kadmin-content-fields{display:grid;gap:14px}.kadmin-content-fields small{font-size:11px;color:#7d837b;font-weight:400}.kadmin-save-error{display:grid;gap:4px;padding:12px 14px;border-left:3px solid #9c3b2d;background:#f4deda;color:#702d24;font-size:12px}.kadmin-save-success{padding:12px 14px;border-left:3px solid #557b59;background:#e0eadf;color:#37543a;font-size:12px}.kadmin-primary:disabled{opacity:.6;cursor:wait}.kadmin-editor{display:grid;gap:18px;max-width:850px}.kadmin-editor label,.kadmin-login-card label,.kadmin-modal-card label{display:grid;gap:7px;font-size:12px;font-weight:700}.kadmin-editor input,.kadmin-editor textarea,.kadmin-login-card input,.kadmin-modal-card input,.kadmin-modal-card textarea,.kadmin-toolbar input{width:100%;border:1px solid #d8d1c4;background:#fffdf9;border-radius:8px;padding:12px 13px;font:inherit;outline:none}.kadmin-editor input:focus,.kadmin-editor textarea:focus,.kadmin-modal-card input:focus,.kadmin-modal-card textarea:focus{border-color:#8b9a8a;box-shadow:0 0 0 3px rgba(94,117,94,.12)}.kadmin-primary{border:0;background:#c87532;color:white;border-radius:8px;padding:12px 18px;font-weight:700;cursor:pointer;width:max-content}.kadmin-list-head{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:16px}.kadmin-toolbar{margin-bottom:12px}.kadmin-toolbar input{max-width:450px}.kadmin-table{border:1px solid #ddd6c9;background:#fffdf9;border-radius:12px;overflow:hidden}.kadmin-row{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:18px;align-items:center;padding:15px 18px;border-top:1px solid #eee8dc}.kadmin-row:first-child{border-top:0}.kadmin-row small{display:block;color:#7b8078;margin-top:4px}.kadmin-row button{border:0;background:none;cursor:pointer;margin-left:10px;color:#6a4d36}.kadmin-modal{position:fixed;inset:0;background:rgba(15,22,17,.45);display:grid;place-items:center;padding:20px;z-index:20}.kadmin-modal-card{position:relative;width:min(620px,100%);background:#faf8f2;border-radius:14px;padding:28px;display:grid;gap:14px;max-height:90vh;overflow:auto}.kadmin-modal-card h2{margin:0 0 6px}.kadmin-modal-card .close{position:absolute;right:16px;top:14px;background:none;border:0;font-size:26px;cursor:pointer}.kadmin-screen{min-height:100vh;display:grid;place-items:center;background:#080808}.kadmin-login-page{position:relative;min-height:100vh;overflow:hidden;background:#080808;color:#f5eae9}.kadmin-login-background{position:absolute;inset:0;pointer-events:none;overflow:hidden}.kadmin-login-grid{position:absolute;inset:-10%;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:64px 64px;transform:rotate(-7deg) scale(1.12);opacity:.28}.kadmin-login-glow{position:absolute;width:60vw;height:60vw;left:-22vw;top:-25vw;background:radial-gradient(circle,rgba(249,82,11,.19),transparent 66%)}.kadmin-login-mark{position:absolute;color:rgba(249,82,11,.09);font-weight:950;line-height:.8}.kadmin-login-mark-one{font-size:min(48vw,650px);right:-7vw;bottom:-9vw;letter-spacing:-.12em}.kadmin-login-mark-two{font-size:clamp(70px,12vw,170px);left:7vw;bottom:4vh;letter-spacing:.25em}.kadmin-login-layout{position:relative;z-index:1;min-height:100vh;width:min(1240px,calc(100% - 56px));margin:0 auto;display:grid;grid-template-columns:1fr minmax(390px,500px);align-items:center;gap:8vw;padding:42px 0}.kadmin-login-story{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;padding:18px 0}.kadmin-login-brand{display:flex;align-items:center;gap:16px;width:max-content}.kadmin-login-brand strong{font-size:25px;letter-spacing:.22em;color:#f9520b}.kadmin-login-brand span{padding-left:16px;border-left:1px solid rgba(255,255,255,.2);font-size:9px;line-height:1.45;letter-spacing:.12em;text-transform:uppercase;color:#a99e99}.kadmin-login-story-copy{max-width:650px;margin-top:auto;margin-bottom:auto;padding:70px 0}.kadmin-login-story-copy h1{max-width:650px;margin:17px 0 20px;font-size:clamp(56px,6.5vw,96px);line-height:.91;letter-spacing:-.065em}.kadmin-login-story-copy p{max-width:560px;margin:0;color:#a99e99;font-size:15px;line-height:1.8}.kadmin-login-story-footer{display:flex;justify-content:space-between;gap:20px;color:#6f6662;font-size:10px;letter-spacing:.14em;text-transform:uppercase}.kadmin-login-panel{display:flex;justify-content:flex-end}.kadmin-login-card{position:relative;width:100%;background:#f5eae9;color:#080808;border:1px solid rgba(255,255,255,.15);padding:38px;box-shadow:0 30px 90px rgba(0,0,0,.35);display:grid;gap:18px}.kadmin-login-card::before{content:"";position:absolute;inset:10px;border:1px solid rgba(8,8,8,.08);pointer-events:none}.kadmin-login-card-head{position:relative;display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:18px;border-bottom:1px solid rgba(8,8,8,.12)}.kadmin-login-number{font-size:10px;font-weight:900;letter-spacing:.18em;color:#f9520b}.kadmin-login-card h2{position:relative;margin:2px 0 7px;font-size:42px;letter-spacing:-.055em;line-height:1}.kadmin-login-card p{position:relative;margin:0;color:#6e625e;font-size:13px;line-height:1.7}.kadmin-login-field{position:relative;display:grid;gap:8px}.kadmin-login-field>span{font-size:9px;font-weight:900;letter-spacing:.18em;color:#6e625e}.kadmin-login-field input{width:100%;height:52px;border:1px solid rgba(8,8,8,.15);background:#fff8f5;color:#080808;border-radius:0;padding:0 14px;outline:none}.kadmin-login-field input::placeholder{color:#9a8d88}.kadmin-login-field input:focus{border-color:#f9520b;box-shadow:0 0 0 3px rgba(249,82,11,.12)}.kadmin-login-error{position:relative;display:grid;gap:4px;padding:12px 14px;border-left:3px solid #962e1e;background:#f2d9d5;color:#6c2a20;font-size:12px;line-height:1.55}.kadmin-login-error strong{font-size:11px;letter-spacing:.06em;text-transform:uppercase}.kadmin-login-submit{position:relative;height:54px;border:0;background:#080808;color:#f5eae9;display:flex;align-items:center;justify-content:space-between;padding:0 17px;font-size:12px;font-weight:900;letter-spacing:.05em;cursor:pointer;transition:background .18s ease,transform .18s ease}.kadmin-login-submit b{color:#f9520b;font-size:17px}.kadmin-login-submit:hover{background:#171717;transform:translateY(-1px)}.kadmin-login-back{position:relative;color:#6e625e;text-align:center;text-decoration:none;font-size:11px;font-weight:800}.kadmin-login-back:hover{color:#080808}
-@media(max-width:900px){.kadmin-login-layout{width:min(720px,calc(100% - 32px));grid-template-columns:1fr;gap:30px;padding:26px 0}.kadmin-login-story{min-height:0;padding:8px 0}.kadmin-login-story-copy{padding:55px 0 20px}.kadmin-login-story-copy h1{font-size:clamp(47px,14vw,78px)}.kadmin-login-story-footer{display:none}.kadmin-login-panel{justify-content:stretch}.kadmin-login-card{padding:30px 24px}.kadmin-login-mark-one{font-size:90vw;right:-22vw;bottom:4vh}.kadmin-login-mark-two{display:none}.kadmin{display:block}.kadmin-side{width:auto;height:auto;position:static;padding:16px;gap:16px}.kadmin-menu{display:flex;overflow:auto}.kadmin-menu button{white-space:nowrap}.kadmin-side-bottom{display:none}.kadmin-main header{padding:20px;height:auto;align-items:flex-start;gap:15px}.kadmin-content{padding:20px}.kadmin-stats{grid-template-columns:repeat(2,1fr)}.kadmin-welcome{display:block}.kadmin-outline{display:inline-block;margin-top:20px}.kadmin-row{grid-template-columns:1fr;gap:7px}.kadmin-row>div:last-child{justify-self:start}}
-`}</style>}
+  async function save() {
+    setError("");
+    setSaving(true);
+    try {
+      const payload = { ...form };
+      if (section === "anggota") {
+        payload.forestPrefix = "K";
+        delete payload.slug;
+        delete payload.generationCode;
+        delete payload.membershipStatus;
+      }
+      await api(`/api/admin/${key}${isNew ? "" : `/${row.id}`}`, {
+        method: isNew ? "POST" : "PUT",
+        body: JSON.stringify(payload),
+      });
+      done();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Data gagal disimpan.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="kadmin-modal" role="dialog" aria-modal="true" aria-label={`${isNew ? "Tambah" : "Edit"} ${labels[section]}`}>
+      <div className="kadmin-modal-card">
+        <button className="close" type="button" onClick={close}>×</button>
+        <span className="kadmin-eyebrow">DATA PUBLIK</span>
+        <h2>{isNew ? "Tambah" : "Edit"} {labels[section]}</h2>
+
+        {section === "angkatan" && <>
+          <Field label="Nama angkatan" value={form.name} set={(value) => setForm({ ...form, name: value })} />
+          <Field label="Kode" value={form.code} set={(value) => setForm({ ...form, code: value })} />
+          <Field label="Tahun" value={form.year} set={(value) => setForm({ ...form, year: value })} inputMode="numeric" />
+          <Field label="Arti nama" value={form.meaning} set={(value) => setForm({ ...form, meaning: value })} />
+          <Field label="Deskripsi" value={form.description} set={(value) => setForm({ ...form, description: value })} area />
+          <Field label="Korum" value={form.korumName} set={(value) => setForm({ ...form, korumName: value })} />
+          <Field label="Wakorum" value={form.wakorumName} set={(value) => setForm({ ...form, wakorumName: value })} />
+        </>}
+
+        {section === "anggota" && <>
+          <Field label="Nama lengkap" value={form.fullName} set={(value) => setForm({ ...form, fullName: value })} autoComplete="name" />
+          <Field label="Nomor rimba" value={form.forestSequence} set={(value) => setForm({ ...form, forestSequence: value })} placeholder="Contoh: K 283 SN" />
+          <label className="kadmin-field"><span>Angkatan</span><select value={form.generationId || ""} onChange={(event) => setForm({ ...form, generationId: event.target.value })}><option value="">Pilih angkatan</option>{generations.map((generation) => <option value={generation.id} key={generation.id}>{generation.name}{generation.code ? ` · ${generation.code}` : ""}</option>)}</select></label>
+          <small className="kadmin-helper">Nomor rimba disimpan sebagai teks, misalnya <b>K 283 SN</b>. Angkatan menentukan kode generasi.</small>
+        </>}
+
+        {section === "kenangan" && <>
+          <Field label="Judul" value={form.title} set={(value) => setForm({ ...form, title: value })} />
+          <label className="kadmin-field"><span>Angkatan</span><select value={form.generationId || ""} onChange={(event) => setForm({ ...form, generationId: event.target.value })}><option value="">Tanpa angkatan</option>{generations.map((generation) => <option value={generation.id} key={generation.id}>{generation.name}</option>)}</select></label>
+          <Field label="Tanggal" value={form.eventDate} set={(value) => setForm({ ...form, eventDate: value })} type="date" />
+          <Field label="Lokasi" value={form.location} set={(value) => setForm({ ...form, location: value })} />
+          <Field label="Cerita" value={form.story} set={(value) => setForm({ ...form, story: value })} area />
+        </>}
+
+        {section === "pendiri" && <>
+          <Field label="Nama lengkap" value={form.fullName} set={(value) => setForm({ ...form, fullName: value })} />
+          <Field label="Nama panggilan" value={form.nickname} set={(value) => setForm({ ...form, nickname: value })} />
+          <Field label="Peran" value={form.roleLabel} set={(value) => setForm({ ...form, roleLabel: value })} />
+          <Field label="Grup" value={form.groupName} set={(value) => setForm({ ...form, groupName: value })} />
+          <Field label="Urutan" value={form.sortOrder} set={(value) => setForm({ ...form, sortOrder: value })} inputMode="numeric" />
+        </>}
+
+        {error && <div className="kadmin-error"><strong>Gagal menyimpan.</strong><span>{error}</span></div>}
+        <div className="kadmin-modal-actions"><button type="button" className="kadmin-secondary" onClick={close}>Batal</button><button type="button" className="kadmin-primary" disabled={saving} onClick={save}>{saving ? "Menyimpan..." : "Simpan"}</button></div>
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  value,
+  set,
+  area = false,
+  type = "text",
+  placeholder,
+  autoComplete,
+  inputMode,
+}: {
+  label: string;
+  value: unknown;
+  set: (value: string) => void;
+  area?: boolean;
+  type?: string;
+  placeholder?: string;
+  autoComplete?: string;
+  inputMode?: "numeric" | "text";
+}) {
+  const normalized = String(value ?? "");
+  return (
+    <label className={`kadmin-field${area ? " wide" : ""}`}>
+      <span>{label}</span>
+      {area ? <textarea value={normalized} onChange={(event) => set(event.target.value)} rows={6} placeholder={placeholder} /> : <input value={normalized} type={type} inputMode={inputMode} onChange={(event) => set(event.target.value)} placeholder={placeholder} autoComplete={autoComplete} />}
+    </label>
+  );
+}
+
+function Settings() {
+  return (
+    <div className="kadmin-editor">
+      <span className="kadmin-eyebrow">PENGATURAN</span>
+      <h2>Konfigurasi panel</h2>
+      <p className="kadmin-description">Credential admin tetap dikelola melalui environment backend dan tidak disimpan di database CMS.</p>
+      <div className="kadmin-note"><b>Environment backend</b><p>KAPPAL_ADMIN_USERNAME · KAPPAL_ADMIN_PASSWORD · KAPPAL_ADMIN_SECRET</p><p>Untuk production, cookie session menggunakan Secure + SameSite=None.</p></div>
+    </div>
+  );
+}
+
+function AdminStyles() {
+  return <style jsx global>{`
+.kadmin,.kadmin *{box-sizing:border-box}.kadmin{min-height:100vh;background:#f4f1e8;color:#1c241e;font-family:Arial,Helvetica,sans-serif;display:flex}.kadmin-side{width:258px;flex:none;background:#17231b;color:#eef1ea;padding:28px 20px;display:flex;flex-direction:column;gap:30px;position:sticky;top:0;height:100vh}.kadmin-logo{font-size:25px;font-weight:800;letter-spacing:.06em;color:#fff;text-decoration:none}.kadmin-logo span{display:block;font-size:11px;font-weight:500;letter-spacing:.08em;opacity:.58;margin-top:6px}.kadmin-menu{display:grid;gap:5px}.kadmin-menu button,.kadmin-side-bottom button{background:none;border:0;color:inherit;text-align:left;padding:11px 13px;border-radius:8px;cursor:pointer;font:inherit;font-size:14px}.kadmin-menu button:hover{background:rgba(255,255,255,.08)}.kadmin-menu button.active{background:#c87532;color:#fff}.kadmin-side-bottom{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid rgba(255,255,255,.1);padding-top:18px}.kadmin-side-bottom small{opacity:.55}.kadmin-main{min-width:0;flex:1;background:#f4f1e8}.kadmin-main-head{height:112px;padding:26px 34px;border-bottom:1px solid rgba(28,36,30,.1);display:flex;justify-content:space-between;align-items:center}.kadmin-main-head h1{margin:7px 0 0;font-size:32px;letter-spacing:-.04em}.kadmin-eyebrow{font-size:9px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:#7b7568}.kadmin-live{font-size:11px;font-weight:800;color:#536155;display:flex;gap:8px;align-items:center}.kadmin-live i{width:7px;height:7px;border-radius:50%;background:#4d9b5b;display:inline-block}.kadmin-content{padding:34px;max-width:1240px}.kadmin-welcome{padding:28px;background:#17231b;color:#eef1ea;display:flex;justify-content:space-between;gap:28px;align-items:flex-end}.kadmin-welcome h2{margin:8px 0 10px;font-size:36px;letter-spacing:-.05em}.kadmin-welcome p{max-width:700px;margin:0;color:#bfc8be;line-height:1.7}.kadmin-outline{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid rgba(255,255,255,.25);font-size:11px;font-weight:900;white-space:nowrap}.kadmin-welcome .kadmin-outline{border-color:rgba(255,255,255,.28);color:#fff}.kadmin-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}.kadmin-stats>div{background:#fff;border:1px solid rgba(28,36,30,.1);padding:22px}.kadmin-stats strong{display:block;font-size:31px;letter-spacing:-.04em}.kadmin-stats span{display:block;margin-top:5px;font-size:11px;color:#77746d}.kadmin-note{margin-top:12px;padding:16px 18px;border:1px solid rgba(28,36,30,.1);background:#ebe7da}.kadmin-note p{margin:5px 0 0;line-height:1.6;color:#65645d}.kadmin-editor{background:#fff;padding:28px;border:1px solid rgba(28,36,30,.1)}.kadmin-editor h2,.kadmin-list-head h2{margin:8px 0 7px;font-size:32px;letter-spacing:-.04em}.kadmin-description{margin:0;color:#6a6a63;font-size:13px;line-height:1.7}.kadmin-editor-head{display:flex;justify-content:space-between;gap:24px;align-items:flex-end;padding-bottom:22px;border-bottom:1px solid rgba(28,36,30,.1)}.kadmin-editor-head .kadmin-outline{color:#1c241e;border-color:rgba(28,36,30,.2)}.kadmin-content-group{padding:28px 0;border-bottom:1px solid rgba(28,36,30,.1)}.kadmin-content-group:last-of-type{border-bottom:0}.kadmin-content-group-head{display:grid;grid-template-columns:42px 1fr;gap:18px;margin-bottom:20px}.kadmin-content-group-head>span{font-size:11px;font-weight:900;letter-spacing:.12em;color:#c87532}.kadmin-content-group-head h3{margin:0 0 5px;font-size:21px}.kadmin-content-group-head p{margin:0;color:#6a6a63;font-size:12px;line-height:1.6}.kadmin-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.kadmin-form-grid label.wide{grid-column:1/-1}.kadmin-field{display:grid;gap:8px}.kadmin-field>span,.kadmin-form-grid label>span{font-size:10px;font-weight:900;letter-spacing:.13em;text-transform:uppercase;color:#5e625a}.kadmin-field input,.kadmin-field textarea,.kadmin-field select,.kadmin-toolbar input,.kadmin-form-grid input,.kadmin-form-grid textarea{display:block;width:100%;border:1px solid rgba(28,36,30,.2);background:#fff;color:#171b18!important;-webkit-text-fill-color:#171b18;caret-color:#171b18;border-radius:0;outline:none;padding:12px 13px;font:inherit;font-size:13px;line-height:1.5;box-shadow:none;opacity:1}.kadmin-field input::placeholder,.kadmin-field textarea::placeholder,.kadmin-toolbar input::placeholder,.kadmin-form-grid input::placeholder,.kadmin-form-grid textarea::placeholder{color:#9a988f!important;-webkit-text-fill-color:#9a988f;opacity:1}.kadmin-field input:focus,.kadmin-field textarea:focus,.kadmin-field select:focus,.kadmin-toolbar input:focus,.kadmin-form-grid input:focus,.kadmin-form-grid textarea:focus{border-color:#c87532;box-shadow:0 0 0 3px rgba(200,117,50,.14)}.kadmin-field textarea,.kadmin-form-grid textarea{resize:vertical;min-height:128px}.kadmin-field select{-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,#65645d 50%),linear-gradient(135deg,#65645d 50%,transparent 50%);background-position:calc(100% - 17px) calc(50% - 2px),calc(100% - 11px) calc(50% - 2px);background-size:6px 6px,6px 6px;background-repeat:no-repeat;padding-right:36px}.kadmin-field select option{color:#171b18;background:#fff}.kadmin-helper{display:block;grid-column:1/-1;color:#77746d;font-size:11px;line-height:1.6}.kadmin-form-grid small{display:block;margin-top:6px;color:#97948b;font-size:10px}.kadmin-primary,.kadmin-secondary{min-height:44px;border:0;padding:0 16px;cursor:pointer;font-size:11px;font-weight:900;letter-spacing:.04em}.kadmin-primary{background:#17231b;color:#fff}.kadmin-primary:hover{background:#27372a}.kadmin-primary:disabled{opacity:.55;cursor:not-allowed}.kadmin-secondary{border:1px solid rgba(28,36,30,.18);background:#fff;color:#1c241e}.kadmin-success{margin:15px 0 0;padding:12px 14px;border-left:3px solid #4d9b5b;background:#e7f0e5;color:#365d39;font-size:12px}.kadmin-error{margin:0 0 15px;padding:12px 14px;border-left:3px solid #a24230;background:#f3dfdb;color:#733025;font-size:12px;line-height:1.55;display:grid;gap:3px}.kadmin-error button{width:max-content;border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;padding:0;font-weight:800}.kadmin-editor>.kadmin-primary{margin-top:20px}.kadmin-list-head{display:flex;justify-content:space-between;gap:24px;align-items:flex-end;margin-bottom:18px}.kadmin-toolbar{margin-bottom:12px}.kadmin-toolbar input{background:#fff}.kadmin-table{background:#fff;border:1px solid rgba(28,36,30,.1)}.kadmin-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(170px,auto);gap:20px;align-items:center;padding:16px 18px;border-bottom:1px solid rgba(28,36,30,.08)}.kadmin-row:last-child{border-bottom:0}.kadmin-row>b,.kadmin-row>div>b{font-size:13px}.kadmin-row>div:first-child{min-width:0}.kadmin-row small{display:block;margin-top:5px;color:#77746d;font-size:11px}.kadmin-row .kadmin-chip{padding:6px 9px;background:#ebe7da;color:#454940;font-size:10px;font-weight:900;white-space:nowrap}.kadmin-row-actions{display:flex;gap:7px;justify-self:end}.kadmin-row button{border:1px solid rgba(28,36,30,.15);background:#fff;color:#1c241e;padding:7px 10px;font-size:10px;font-weight:800;cursor:pointer}.kadmin-row button:hover{border-color:#c87532}.kadmin-empty{background:#fff;border:1px dashed rgba(28,36,30,.2);padding:32px}.kadmin-empty strong{display:block;font-size:16px}.kadmin-empty span{display:block;color:#77746d;font-size:12px;margin-top:7px;line-height:1.6}.kadmin-empty button{margin-top:14px;border:1px solid rgba(28,36,30,.18);background:#fff;padding:8px 11px;font-size:10px;font-weight:900;cursor:pointer}.kadmin-modal{position:fixed;inset:0;z-index:100;background:rgba(8,8,8,.58);display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}.kadmin-modal-card{width:min(680px,100%);max-height:calc(100vh - 48px);overflow:auto;background:#f4f1e8;color:#1c241e;padding:26px;border:1px solid rgba(255,255,255,.16);position:relative;display:grid;gap:14px}.kadmin-modal-card h2{margin:0 0 4px;font-size:28px;letter-spacing:-.04em}.kadmin-modal-card .close{position:absolute;top:12px;right:12px;border:0;background:none;font-size:28px;line-height:1;cursor:pointer;color:#6a6a63}.kadmin-modal-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:8px}.kadmin-login-field input,.kadmin-login-card textarea{color:#080808!important;-webkit-text-fill-color:#080808;caret-color:#080808}.kadmin-login-field input:-webkit-autofill{-webkit-text-fill-color:#080808!important;-webkit-box-shadow:0 0 0 1000px #fff8f5 inset}.kadmin-login-field input,.kadmin-login-card textarea{background:#fff8f5}.kadmin-login-field input::placeholder{color:#9a8d88!important;-webkit-text-fill-color:#9a8d88;opacity:1}
+@media(max-width:980px){.kadmin{display:block}.kadmin-side{width:100%;height:auto;position:sticky;top:0;z-index:90;padding:14px 16px;gap:14px}.kadmin-menu{display:flex;overflow:auto}.kadmin-menu button{white-space:nowrap}.kadmin-main-head{height:auto;padding:20px;align-items:flex-start;gap:15px}.kadmin-content{padding:20px}.kadmin-stats{grid-template-columns:repeat(2,1fr)}.kadmin-welcome,.kadmin-list-head,.kadmin-editor-head{display:block}.kadmin-outline{margin-top:16px}.kadmin-row{grid-template-columns:1fr;gap:9px}.kadmin-row-actions{justify-self:start}.kadmin-form-grid{grid-template-columns:1fr}.kadmin-form-grid label.wide{grid-column:auto}}
+`}</style>;
+}

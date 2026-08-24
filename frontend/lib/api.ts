@@ -1,44 +1,105 @@
 import type {
-  Founder,
   Generation,
-  GenerationDetail,
   Member,
-  MemberDetail,
   Memory,
   MemoryDetail,
-  Stats,
-} from "./types";
+  Founder,
+} from "@/lib/types";
 
-const API = process.env.BACKEND_URL ?? "http://localhost:8080";
+const API =
+  process.env.API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  "http://localhost:8080";
 
-async function get<T>(path: string): Promise<T> {
-  const response = await fetch(`${API}${path}`, { cache: "no-store" });
-  if (!response.ok) throw new Error(`KAPPAL API error: ${response.status}`);
+async function request<T = unknown>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  const headers = new Headers(init?.headers);
+
+  if (init?.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const response = await fetch(`${API}${path}`, {
+    ...init,
+    headers,
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+
+    throw new Error(
+      body.message || `API request failed (${response.status}).`,
+    );
+  }
+
   return response.json() as Promise<T>;
 }
 
 export const api = {
-  stats: () => get<Stats>("/api/public/stats"),
-  generations: () => get<Generation[]>("/api/public/generations"),
+  generations: (q = "") =>
+    request<Generation[]>(
+      `/api/public/generations${
+        q ? `?q=${encodeURIComponent(q)}` : ""
+      }`,
+    ),
+
   generation: (slug: string) =>
-    get<GenerationDetail>(`/api/public/generations/${encodeURIComponent(slug)}`),
-  founders: () => get<Founder[]>("/api/public/founders"),
-  members: (q = "", generation = "") => {
-    const params = new URLSearchParams();
-    if (q) params.set("q", q);
-    if (generation) params.set("generation", generation);
-    const suffix = params.size ? `?${params}` : "";
-    return get<Member[]>(`/api/public/members${suffix}`);
-  },
+    request<Generation & { members: Member[] }>(
+      `/api/public/generations/${encodeURIComponent(slug)}`,
+    ),
+
+  members: (q = "", generation = "") =>
+    request<Member[]>(
+      `/api/public/members?q=${encodeURIComponent(
+        q,
+      )}&generation=${encodeURIComponent(generation)}`,
+    ),
+
   member: (slug: string) =>
-    get<MemberDetail>(`/api/public/members/${encodeURIComponent(slug)}`),
-  memories: (generation = "", year?: number | null) => {
+    request<
+      Member & {
+        bio: string | null;
+        city: string | null;
+        profession: string | null;
+        joinedAt: string | null;
+      }
+    >(
+      `/api/public/members/${encodeURIComponent(slug)}`,
+    ),
+
+  memories: (generation = "", year?: number) => {
     const params = new URLSearchParams();
-    if (generation) params.set("generation", generation);
-    if (year) params.set("year", String(year));
-    const suffix = params.size ? `?${params}` : "";
-    return get<Memory[]>(`/api/public/memories${suffix}`);
+
+    if (generation) {
+      params.set("generation", generation);
+    }
+
+    if (year !== undefined) {
+      params.set("year", String(year));
+    }
+
+    const query = params.toString();
+
+    return request<Memory[]>(
+      `/api/public/memories${query ? `?${query}` : ""}`,
+    );
   },
+
   memory: (slug: string) =>
-    get<MemoryDetail>(`/api/public/memories/${encodeURIComponent(slug)}`),
+    request<MemoryDetail>(
+      `/api/public/memories/${encodeURIComponent(slug)}`,
+    ),
+
+  founders: () =>
+    request<Founder[]>("/api/public/founders"),
+
+  stats: () =>
+    request<{
+      generations: number;
+      members: number;
+      memories: number;
+    }>("/api/public/stats"),
 };

@@ -56,5 +56,9 @@ public class Member {
     public String getProfession() { return profession; }
     public boolean isPublicProfile() { return publicProfile; }
     public LocalDate getJoinedAt() { return joinedAt; }
-    public String getForestNumber() { return forestSequence; }
+    public String getForestNumber() {
+        return String.join(" ", forestPrefix == null ? "K" : forestPrefix,
+                forestSequence == null ? "" : forestSequence,
+                generationCode == null ? "" : generationCode).trim().replaceAll("\\s+", " ");
+    }
 }

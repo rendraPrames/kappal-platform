@@ -11,12 +11,17 @@ export default async function MemoriesPage({
   searchParams: Promise<{ generation?: string; year?: string }>;
 }) {
   const query = await searchParams;
-  const year = query.year ? Number(query.year) : null;
-  const [memories, allMemories, generations] = await Promise.all([
-    api.memories(query.generation ?? "", Number.isFinite(year) ? year : null),
-    api.memories(),
-    api.generations(),
-  ]);
+const parsedYear = query.year ? Number(query.year) : undefined;
+const year =
+  parsedYear !== undefined && Number.isFinite(parsedYear)
+    ? parsedYear
+    : undefined;
+
+const [memories, allMemories, generations] = await Promise.all([
+  api.memories(query.generation ?? "", year),
+  api.memories(),
+  api.generations(),
+]);
 
   const years = Array.from(new Set(allMemories.flatMap((memory) => memory.eventDate ? [Number(memory.eventDate.slice(0, 4))] : []))).sort((a, b) => b - a);
   const hasFilter = Boolean(query.generation || query.year);

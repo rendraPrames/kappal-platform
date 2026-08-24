@@ -32,3 +32,5 @@ kappal:
     username: ${KAPPAL_ADMIN_USERNAME:admin}
     password: ${KAPPAL_ADMIN_PASSWORD:}
     secret: ${KAPPAL_ADMIN_SECRET:}
+    cookie-secure: ${KAPPAL_ADMIN_COOKIE_SECURE:false}
+    cookie-same-site: ${KAPPAL_ADMIN_COOKIE_SAMESITE:Lax}

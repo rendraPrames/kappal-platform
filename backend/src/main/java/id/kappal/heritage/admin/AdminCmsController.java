@@ -102,18 +102,39 @@ public class AdminCmsController {
 	@PostMapping("/members")
 	public Map<String, Object> createMember(@RequestBody Map<String, Object> body) {
 		UUID id = UUID.randomUUID();
-		UUID generationId = UUID.fromString(text(body, "generationId"));
+		String generationIdRaw = text(body, "generationId");
 		String fullName = text(body, "fullName");
+		String forestNumber = text(body, "forestSequence");
+		if (generationIdRaw.isBlank() || fullName.isBlank() || forestNumber.isBlank()) {
+			throw new AdminApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
+					"Nama lengkap, nomor rimba, dan angkatan wajib diisi.");
+		}
+		UUID generationId;
+		try {
+			generationId = UUID.fromString(generationIdRaw);
+		} catch (IllegalArgumentException ex) {
+			throw new AdminApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "Angkatan tidak valid.");
+		}
 		String slug = slug(text(body, "slug").isBlank() ? fullName : text(body, "slug"));
-		Map<String, Object> gen = jdbc.queryForMap("select code from generations where id=?", generationId);
-		jdbc.update(
-				"insert into members(id,generation_id,full_name,slug,forest_prefix,forest_sequence,generation_code,generation_position,membership_status,bio,profile_image_url,city,profession,is_public,joined_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-				id, generationId, fullName, slug, defaultText(body, "forestPrefix", "K"),
-				normalizeForestNumber(body.get("forestSequence")),
-				defaultText(body, "generationCode", String.valueOf(gen.get("code"))),
-				defaultText(body, "generationPosition", "MEMBER"), defaultText(body, "membershipStatus", "ALUMNI"),
-				text(body, "bio"), text(body, "profileImageUrl"), text(body, "city"), text(body, "profession"),
-				booleanValue(body.get("publicProfile"), true), dateOrNull(body.get("joinedAt")));
+		Map<String, Object> gen;
+		try {
+			gen = jdbc.queryForMap("select code from generations where id=?", generationId);
+		} catch (org.springframework.dao.EmptyResultDataAccessException ex) {
+			throw new AdminApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "Angkatan tidak ditemukan.");
+		}
+		try {
+			jdbc.update(
+					"insert into members(id,generation_id,full_name,slug,forest_prefix,forest_sequence,generation_code,generation_position,membership_status,bio,profile_image_url,city,profession,is_public,joined_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+					id, generationId, fullName, slug, defaultText(body, "forestPrefix", "K"),
+					forestNumber,
+					String.valueOf(gen.get("code")),
+					defaultText(body, "generationPosition", "MEMBER"), defaultText(body, "membershipStatus", "ALUMNI"),
+					text(body, "bio"), text(body, "profileImageUrl"), text(body, "city"), text(body, "profession"),
+					booleanValue(body.get("publicProfile"), true), dateOrNull(body.get("joinedAt")));
+		} catch (org.springframework.dao.DataIntegrityViolationException ex) {
+			throw new AdminApiException(org.springframework.http.HttpStatus.CONFLICT,
+					"Nomor rimba atau data anggota sudah digunakan.");
+		}
 		return jdbc.queryForMap(
 				"select m.*,g.name generation_name from members m join generations g on g.id=m.generation_id where m.id=?",
 				id);
@@ -121,19 +142,41 @@ public class AdminCmsController {
 
 	@PutMapping("/members/{id}")
 	public Map<String, Object> updateMember(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
-		UUID generationId = UUID.fromString(text(body, "generationId"));
-		Map<String, Object> gen = jdbc.queryForMap("select code from generations where id=?", generationId);
-		jdbc.update(
-				"update members set generation_id=?,full_name=?,slug=?,forest_prefix=?,forest_sequence=?,generation_code=?,generation_position=?,membership_status=?,bio=?,profile_image_url=?,city=?,profession=?,is_public=?,joined_at=?,updated_at=now() where id=?",
-				generationId, text(body, "fullName"), slug(text(body, "slug")), defaultText(body, "forestPrefix", "K"),
-				normalizeForestNumber(body.get("forestSequence")),
-				defaultText(body, "generationCode", String.valueOf(gen.get("code"))),
-				defaultText(body, "generationPosition", "MEMBER"), defaultText(body, "membershipStatus", "ALUMNI"),
-				text(body, "bio"), text(body, "profileImageUrl"), text(body, "city"), text(body, "profession"),
-				booleanValue(body.get("publicProfile"), true), dateOrNull(body.get("joinedAt")), id);
+		String generationIdRaw = text(body, "generationId");
+		String fullName = text(body, "fullName");
+		String forestNumber = text(body, "forestSequence");
+		if (generationIdRaw.isBlank() || fullName.isBlank() || forestNumber.isBlank()) {
+			throw new AdminApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
+					"Nama lengkap, nomor rimba, dan angkatan wajib diisi.");
+		}
+		UUID generationId;
+		try {
+			generationId = UUID.fromString(generationIdRaw);
+		} catch (IllegalArgumentException ex) {
+			throw new AdminApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "Angkatan tidak valid.");
+		}
+		Map<String, Object> gen;
+		try {
+			gen = jdbc.queryForMap("select code from generations where id=?", generationId);
+		} catch (org.springframework.dao.EmptyResultDataAccessException ex) {
+			throw new AdminApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "Angkatan tidak ditemukan.");
+		}
+		try {
+			jdbc.update(
+					"update members set generation_id=?,full_name=?,slug=?,forest_prefix=?,forest_sequence=?,generation_code=?,generation_position=?,membership_status=?,bio=?,profile_image_url=?,city=?,profession=?,is_public=?,joined_at=?,updated_at=now() where id=?",
+					generationId, fullName, slug(text(body, "slug").isBlank() ? fullName : text(body, "slug")), defaultText(body, "forestPrefix", "K"),
+					forestNumber,
+					String.valueOf(gen.get("code")),
+					defaultText(body, "generationPosition", "MEMBER"), defaultText(body, "membershipStatus", "ALUMNI"),
+					text(body, "bio"), text(body, "profileImageUrl"), text(body, "city"), text(body, "profession"),
+					booleanValue(body.get("publicProfile"), true), dateOrNull(body.get("joinedAt")), id);
+		} catch (org.springframework.dao.DataIntegrityViolationException ex) {
+			throw new AdminApiException(org.springframework.http.HttpStatus.CONFLICT,
+					"Nomor rimba atau data anggota sudah digunakan.");
+		}
 		return jdbc.queryForMap(
 				"select m.*,g.name generation_name from members m join generations g on g.id=m.generation_id where m.id=?",
-				id);
+			id);
 	}
 
 	@DeleteMapping("/members/{id}")
@@ -236,22 +279,6 @@ public class AdminCmsController {
 		return Integer.valueOf(String.valueOf(v));
 	}
 
-	private static String normalizeForestNumber(Object v) {
-		String value = v == null ? "" : String.valueOf(v).trim().replaceAll("\\s+", " ").toUpperCase(java.util.Locale.ROOT);
-		if (value.isBlank()) {
-			throw new AdminApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
-					"Nomor rimba wajib diisi. Contoh format: K 283 SN.");
-		}
-		if (!value.matches("^K \\d+ [A-Z0-9-]{1,20}$")) {
-			throw new AdminApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
-					"Format nomor rimba tidak valid. Gunakan format seperti K 283 SN.");
-		}
-		return value;
-	}
-
-	private static int intValue(Object v) {
-		return Integer.parseInt(String.valueOf(v));
-	}
 
 	private static boolean booleanValue(Object v, boolean d) {
 		return v == null ? d : Boolean.parseBoolean(String.valueOf(v));
