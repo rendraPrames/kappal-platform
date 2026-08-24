@@ -20,7 +20,7 @@ public class Member {
     @Column(name = "forest_prefix")
     private String forestPrefix;
     @Column(name = "forest_sequence")
-    private Integer forestSequence;
+    private String forestSequence;
     @Column(name = "generation_code")
     private String generationCode;
     @Enumerated(EnumType.STRING)
@@ -46,7 +46,7 @@ public class Member {
     public String getFullName() { return fullName; }
     public String getSlug() { return slug; }
     public String getForestPrefix() { return forestPrefix; }
-    public Integer getForestSequence() { return forestSequence; }
+    public String getForestSequence() { return forestSequence; }
     public String getGenerationCode() { return generationCode; }
     public GenerationPosition getGenerationPosition() { return generationPosition; }
     public MembershipStatus getMembershipStatus() { return membershipStatus; }
@@ -56,5 +56,5 @@ public class Member {
     public String getProfession() { return profession; }
     public boolean isPublicProfile() { return publicProfile; }
     public LocalDate getJoinedAt() { return joinedAt; }
-    public String getForestNumber() { return forestPrefix + " " + forestSequence + " " + generationCode; }
+    public String getForestNumber() { return forestSequence; }
 }

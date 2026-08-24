@@ -1,0 +1,6 @@
+# Merge these properties into backend/src/main/resources/application.yml
+kappal:
+  admin:
+    username: ${KAPPAL_ADMIN_USERNAME:admin}
+    password: ${KAPPAL_ADMIN_PASSWORD:}
+    secret: ${KAPPAL_ADMIN_SECRET:}

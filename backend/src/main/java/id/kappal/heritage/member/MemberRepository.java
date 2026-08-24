@@ -24,7 +24,7 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
         join fetch m.generation g
         where m.publicProfile = true
           and (lower(m.fullName) like lower(concat('%', :q, '%'))
-               or lower(concat(m.forestPrefix, ' ', cast(m.forestSequence as string), ' ', m.generationCode)) like lower(concat('%', :q, '%')))
+               or lower(m.forestSequence) like lower(concat('%', :q, '%')))
         order by m.forestSequence asc
         """)
     List<Member> searchPublic(@Param("q") String q);
@@ -43,7 +43,7 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
         join fetch m.generation g
         where m.publicProfile = true
           and (lower(m.fullName) like lower(concat('%', :q, '%'))
-               or lower(concat(m.forestPrefix, ' ', cast(m.forestSequence as string), ' ', m.generationCode)) like lower(concat('%', :q, '%')))
+               or lower(m.forestSequence) like lower(concat('%', :q, '%')))
           and g.slug = :generation
         order by m.forestSequence asc
         """)

@@ -28,3 +28,7 @@ management:
 kappal:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  admin:
+    username: ${KAPPAL_ADMIN_USERNAME:admin}
+    password: ${KAPPAL_ADMIN_PASSWORD:}
+    secret: ${KAPPAL_ADMIN_SECRET:}

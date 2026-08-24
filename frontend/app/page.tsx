@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { contentList, contentValue, getSiteContent } from "@/lib/site-content";
 
 const HOME_PHOTOS = {
   hero: "https://images.unsplash.com/photo-1706348185937-e042f69a77ae?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=60&w=3000",
@@ -10,12 +11,21 @@ const HOME_PHOTOS = {
 };
 
 export default async function Home() {
-  const [stats, generations, memories, founders] = await Promise.all([
+  const [stats, generations, memories, founders, content, members] = await Promise.all([
     api.stats(),
     api.generations(),
     api.memories(),
     api.founders(),
+    getSiteContent(),
+    api.members("", ""),
   ]);
+
+  const numberParts = (members[0]?.forestNumber ?? "").trim().split(/\s+/).filter(Boolean);
+  const forestPrefix = numberParts.length >= 3 ? numberParts[0] : "";
+  const forestNumber = numberParts.length >= 3 ? numberParts.slice(1, -1).join(" ") : (members[0]?.forestNumber ?? "—");
+  const forestSuffix = numberParts.length >= 3 ? numberParts[numberParts.length - 1] : "";
+
+  const values = contentList(content, "home.intro.values");
 
   const featuredGenerations = generations.slice(-4).reverse();
   const featuredMemories = memories.slice(0, 3);
@@ -29,14 +39,11 @@ export default async function Home() {
 
         <div className="shell khome-hero-shell">
           <div className="khome-hero-copy">
-            <h1><span className="khome-title-orange">Satria Wira Dharma Buana</span></h1>
-            <p>
-              KAPPAL adalah wadah bagi pelajar yang belajar mencintai alam,
-              peduli pada lingkungan, dan tumbuh bersama lewat berbagai kegiatan di lapangan.
-            </p>
+            <h1><span className="khome-title-orange">{contentValue(content, "home.hero.title")}</span></h1>
+            <p>{contentValue(content, "home.hero.description")}</p>
             <div className="khome-hero-actions">
-              <Link href="/angkatan" className="khome-btn khome-btn-primary">Jelajahi angkatan <span>↗</span></Link>
-              <Link href="/anggota" className="khome-btn khome-btn-ghost">Cari nomor rimba</Link>
+              <Link href="/angkatan" className="khome-btn khome-btn-primary">{contentValue(content, "home.hero.primary_label")} <span>↗</span></Link>
+              <Link href="/anggota" className="khome-btn khome-btn-ghost">{contentValue(content, "home.hero.secondary_label")}</Link>
             </div>
           </div>
           <div className="khome-hero-stats" aria-label="Statistik KAPPAL">
@@ -49,16 +56,11 @@ export default async function Home() {
 
       <section className="khome-intro">
         <div className="shell khome-intro-grid">
-          <div><div className="khome-section-no">01</div><div className="khome-section-kicker">TENTANG KAPPAL</div></div>
+          <div><div className="khome-section-no">01</div><div className="khome-section-kicker">{contentValue(content, "home.intro.kicker")}</div></div>
           <div className="khome-intro-main">
-            <h2>Belajar dari alam. <span>Tumbuh bersama KAPPAL.</span></h2>
-            <p>
-              KAPPAL merupakan organisasi pelajar yang bergerak di bidang kepencintaalaman dan lingkungan.
-              Di sini kami belajar mengenal alam, menjaga lingkungan, melatih diri, dan saling menjaga sebagai kawan seperjalanan.
-            </p>
-            <div className="khome-values">
-              <span>PERSAUDARAAN</span><span>KEBERANIAN</span><span>TANGGUNG JAWAB</span><span>KEPEDULIAN ALAM</span>
-            </div>
+            <h2>{contentValue(content, "home.intro.title")}</h2>
+            <p>{contentValue(content, "home.intro.description")}</p>
+            <div className="khome-values">{values.map((value) => <span key={value}>{value}</span>)}</div>
           </div>
         </div>
       </section>
@@ -66,18 +68,18 @@ export default async function Home() {
       <section className="khome-moments">
         <div className="shell">
           <div className="khome-moments-head">
-            <div><div className="khome-section-kicker khome-section-kicker-light">02 · KEGIATAN KAPPAL</div><h2>Belajar di alam, bertumbuh bersama.</h2></div>
-            <p>Dari pendakian sampai kegiatan lingkungan, setiap perjalanan memberi kesempatan untuk belajar, bekerja sama, dan lebih dekat dengan alam.</p>
+            <div><div className="khome-section-kicker khome-section-kicker-light">02 · {contentValue(content, "home.moments.kicker")}</div><h2>{contentValue(content, "home.moments.title")}</h2></div>
+            <p>{contentValue(content, "home.moments.description")}</p>
           </div>
           <div className="khome-photo-story">
             <article className="khome-photo-card khome-photo-card-main" style={{ backgroundImage: `url(${HOME_PHOTOS.ridge})` }}>
-              <div className="khome-photo-overlay" /><div className="khome-photo-copy"><span>JEJAK · PENDAKIAN</span><h3>Menjaga langkah dan menjaga kawan.</h3></div>
+              <div className="khome-photo-overlay" /><div className="khome-photo-copy"><span>{contentValue(content, "home.moment1.label")}</span><h3>{contentValue(content, "home.moment1.title")}</h3></div>
             </article>
             <article className="khome-photo-card khome-photo-card-camp" style={{ backgroundImage: `url(${HOME_PHOTOS.camp})` }}>
-              <div className="khome-photo-overlay" /><div className="khome-photo-copy compact"><span>MALAM · KEBERSAMAAN</span><h3>Capeknya sama, ceritanya jadi lebih seru.</h3></div>
+              <div className="khome-photo-overlay" /><div className="khome-photo-copy compact"><span>{contentValue(content, "home.moment2.label")}</span><h3>{contentValue(content, "home.moment2.title")}</h3></div>
             </article>
             <article className="khome-photo-card khome-photo-card-trail" style={{ backgroundImage: `url(${HOME_PHOTOS.hike})` }}>
-              <div className="khome-photo-overlay" /><div className="khome-photo-copy compact"><span>JALUR · PERJALANAN</span><h3>Belajar membaca medan dan menghargai alam.</h3></div>
+              <div className="khome-photo-overlay" /><div className="khome-photo-copy compact"><span>{contentValue(content, "home.moment3.label")}</span><h3>{contentValue(content, "home.moment3.title")}</h3></div>
             </article>
           </div>
         </div>
@@ -86,13 +88,10 @@ export default async function Home() {
       <section className="heritage-founders-home">
         <div className="shell heritage-founders-home-grid">
           <div className="heritage-founders-copy">
-            <div className="khome-section-kicker">03 · ELANG RIMBA</div>
-            <h2>Mengenal mereka yang memulai KAPPAL.</h2>
-            <p>
-              Elang Rimba adalah kelompok Instruktur/Pendiri yang menjadi bagian penting dari awal perjalanan KAPPAL.
-              Dari mereka, kegiatan dan semangat KAPPAL terus dilanjutkan dari satu angkatan ke angkatan berikutnya.
-            </p>
-            <Link href="/pendiri" className="khome-text-link">Kenal para pendiri <span>↗</span></Link>
+            <div className="khome-section-kicker">03 · {contentValue(content, "home.founders.kicker")}</div>
+            <h2>{contentValue(content, "home.founders.title")}</h2>
+            <p>{contentValue(content, "home.founders.description")}</p>
+            <Link href="/pendiri" className="khome-text-link">{contentValue(content, "home.founders.link_label")} <span>↗</span></Link>
           </div>
           <div className="heritage-founder-list">
             {founders.map((founder, index) => (
@@ -109,10 +108,10 @@ export default async function Home() {
       <section className="khome-generations heritage-home-generations">
         <div className="shell khome-generation-layout">
           <div className="khome-generation-copy">
-            <div className="khome-section-kicker">04 · LINTAS GENERASI</div>
-            <h2>Dari satu angkatan, lahir banyak cerita.</h2>
-            <p>Setiap angkatan punya nama, teman seperjalanan, dan cerita yang berbeda. Semua menjadi bagian dari perjalanan KAPPAL dari tahun ke tahun.</p>
-            <Link href="/angkatan" className="khome-text-link">Lihat angkatan KAPPAL <span>↗</span></Link>
+            <div className="khome-section-kicker">04 · {contentValue(content, "home.generations.kicker")}</div>
+            <h2>{contentValue(content, "home.generations.title")}</h2>
+            <p>{contentValue(content, "home.generations.description")}</p>
+            <Link href="/angkatan" className="khome-text-link">{contentValue(content, "home.generations.link_label")} <span>↗</span></Link>
           </div>
           <div className="khome-generation-list">
             {featuredGenerations.map((generation) => (
@@ -128,15 +127,15 @@ export default async function Home() {
 
       <section className="khome-number">
         <div className="shell khome-number-grid">
-          <div className="khome-number-visual" aria-label="Nomor rimba K 283 SN">
-            <span className="khome-number-prefix">K</span><strong>283</strong><span className="khome-number-suffix">SN</span>
+          <div className="khome-number-visual" aria-label={`Nomor rimba ${members[0]?.forestNumber ?? ""}`.trim()}>
+            <span className="khome-number-prefix">{forestPrefix}</span><strong>{forestNumber}</strong><span className="khome-number-suffix">{forestSuffix}</span>
             <div className="khome-number-caption">NOMOR RIMBA · IDENTITAS ANGGOTA</div>
           </div>
           <div className="khome-number-copy">
-            <div className="khome-section-kicker khome-section-kicker-light">05 · NOMOR RIMBA</div>
-            <h2>Nomor rimba adalah bagian dari perjalanan.</h2>
-            <p>Setiap anggota memiliki nomor rimba yang menjadi bagian dari identitas dan perjalanan selama menjadi bagian dari KAPPAL. Dari nomor itu, kita bisa mengenal angkatan dan teman-teman seperjalanan.</p>
-            <Link href="/anggota" className="khome-btn khome-btn-primary">Cari nomor rimba <span>↗</span></Link>
+            <div className="khome-section-kicker khome-section-kicker-light">05 · {contentValue(content, "home.number.kicker")}</div>
+            <h2>{contentValue(content, "home.number.title")}</h2>
+            <p>{contentValue(content, "home.number.description")}</p>
+            <Link href="/anggota" className="khome-btn khome-btn-primary">{contentValue(content, "home.number.button_label")} <span>↗</span></Link>
           </div>
         </div>
       </section>
@@ -144,8 +143,8 @@ export default async function Home() {
       <section className="khome-archive heritage-home-archive">
         <div className="shell">
           <div className="khome-archive-head">
-            <div><div className="khome-section-kicker">06 · KENANGAN</div><h2>Setiap perjalanan punya cerita untuk dikenang.</h2></div>
-            <Link href="/kenangan" className="khome-text-link">Lihat kenangan <span>↗</span></Link>
+            <div><div className="khome-section-kicker">06 · {contentValue(content, "home.archive.kicker")}</div><h2>{contentValue(content, "home.archive.title")}</h2></div>
+            <Link href="/kenangan" className="khome-text-link">{contentValue(content, "home.archive.link_label")} <span>↗</span></Link>
           </div>
           {featuredMemories.length > 0 ? (
             <div className="khome-memory-grid">
