@@ -1,6 +1,9 @@
 export type SiteContent = Record<string, string>;
 
-const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+const API =
+  process.env.API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  "http://localhost:8080";
 
 export const SITE_CONTENT_DEFAULTS: SiteContent = {
   "home.hero.title": "KAPPAL — Tumbuh Bersama, Bertualang, Berkarya",
